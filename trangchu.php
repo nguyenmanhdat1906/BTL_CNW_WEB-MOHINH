@@ -8,22 +8,58 @@ require_once 'database.php';
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>GUNPLA HUB - Xưởng Mô Hình Gundam Chính Hãng</title>
-    <link href="https://googleapis.com" rel="stylesheet">
-    <link rel="stylesheet" href="css/trangchu.css">
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/trangchu.css?v=3">
 </head>
 <body>
 
     <!-- 1. Nhúng Header -->
     <?php include 'components/header.html'; ?>
 
-    <!-- Banner chào mừng -->
+        <!-- BANNER SLIDER CHẠY TỰ ĐỘNG -->
     <section class="hero-section">
-        <div class="hero-glass-box">
-            <span class="badge">NEW ARRIVAL 2026</span>
-            <h1>BỘ SƯU TẬP GUNPLA THẾ HỆ MỚI</h1>
-            <p>Khám phá các mẫu mô hình lắp ráp Bandai chính hãng từ tỷ lệ 1/144 đến 1/60.</p>
+        <div class="hero-slider" id="hero-slider">
+            <?php
+            // Lấy tối đa 4 mô hình mới nhất từ database làm slide banner
+            $banner_res = $conn->query("SELECT * FROM products ORDER BY id DESC LIMIT 4");
+            $slide_index = 0;
+            if ($banner_res && $banner_res->num_rows > 0):
+                while ($b = $banner_res->fetch_assoc()):
+                    $active_class = ($slide_index === 0) ? 'active' : '';
+            ?>
+                <div class="hero-slide <?php echo $active_class; ?>" style="background-image: url('<?php echo htmlspecialchars($b['image']); ?>');">
+                    <div class="slide-overlay"></div>
+                    
+                    <!-- Khung nội dung chia 2 góc dưới cùng -->
+                    <div class="slide-bottom-bar">
+                        <!-- Góc dưới bên trái: Thông tin giới thiệu sản phẩm -->
+                        <div class="slide-info-left">
+                            <span class="badge" style="margin-bottom: 10px;"><?php echo htmlspecialchars($b['grade']); ?> SERIES • NỔI BẬT</span>
+                            <h2><?php echo htmlspecialchars($b['name']); ?></h2>
+                            <p>Dòng phim: <strong><?php echo htmlspecialchars($b['series']); ?></strong> — Giá niêm yết: <span style="color: #00d2ff; font-weight: 700;"><?php echo number_format($b['price'], 0, ',', '.'); ?>₫</span></p>
+                        </div>
+
+                        <!-- Góc dưới bên phải: Nút Tìm hiểu dẫn sang trang chi tiết -->
+                        <div class="slide-action-right">
+                            <a href="chitietsanpham.php?id=<?php echo $b['id']; ?>" class="btn-explore">
+                                TÌM HIỂU NGAY →
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            <?php
+                    $slide_index++;
+                endwhile;
+            endif;
+            ?>
+
+            <!-- Nút điều hướng Trái / Phải & Chấm tròn chỉ mục -->
+            <button class="slider-arrow prev" onclick="moveSlide(-1)">❮</button>
+            <button class="slider-arrow next" onclick="moveSlide(1)">❯</button>
+            <div class="slider-dots" id="slider-dots"></div>
         </div>
     </section>
+
 
     <!-- Bố cục 3 cột: Left - Content - Right -->
     <div class="layout-wrapper">
@@ -192,6 +228,57 @@ require_once 'database.php';
         }
 
         saveAndRenderCart();
+
+    // --- ĐIỀU KHIỂN BANNER SLIDER TỰ ĐỘNG ---
+    let currentSlide = 0;
+    const slides = document.querySelectorAll('.hero-slide');
+    const dotsContainer = document.getElementById('slider-dots');
+    let slideTimer;
+
+    function initSlider() {
+        if (slides.length === 0) return;
+
+        // Tạo chấm tròn tương ứng với số slide
+        slides.forEach((_, idx) => {
+            const dot = document.createElement('span');
+            dot.classList.add('dot');
+            if (idx === 0) dot.classList.add('active');
+            dot.onclick = () => goToSlide(idx);
+            dotsContainer.appendChild(dot);
+        });
+
+        startAutoSlide();
+    }
+
+    function goToSlide(index) {
+        const dots = document.querySelectorAll('.dot');
+        slides[currentSlide].classList.remove('active');
+        if (dots[currentSlide]) dots[currentSlide].classList.remove('active');
+
+        currentSlide = (index + slides.length) % slides.length;
+
+        slides[currentSlide].classList.add('active');
+        if (dots[currentSlide]) dots[currentSlide].classList.add('active');
+    }
+
+    function moveSlide(step) {
+        goToSlide(currentSlide + step);
+        resetAutoSlide();
+    }
+
+    function startAutoSlide() {
+        slideTimer = setInterval(() => {
+            goToSlide(currentSlide + 1);
+        }, 4000); // Tự động đổi ảnh sau 4 giây
+    }
+
+    function resetAutoSlide() {
+        clearInterval(slideTimer);
+        startAutoSlide();
+    }
+
+    initSlider();
+
     </script>
 </body>
 </html>

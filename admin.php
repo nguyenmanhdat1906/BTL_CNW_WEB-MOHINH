@@ -85,7 +85,7 @@ if (isset($_GET['del_cat'])) {
     exit();
 }
 
-// --- 3. QUẢN LÝ NGƯỜI DÙNG & PHÂN QUYỀN (ÁP DỤNG TX05) ---
+// --- 3. QUẢN LÝ NGƯỜI DÙNG & PHÂN QUYỀN  ---
 $edit_user = null;
 if (isset($_GET['edit_user_id'])) {
     $euid = (int)$_GET['edit_user_id'];
@@ -175,7 +175,7 @@ if (isset($_POST['btn_save_user'])) {
     }
 }
 
-// 3.2. Đổi nhanh quyền trực tiếp trên bảng (giữ tương thích nút cũ của nhóm)
+// 3.2. Đổi nhanh quyền trực tiếp trên bảng 
 if (isset($_POST['btn_change_role'])) {
     $uid = (int)$_POST['user_id'];
     $new_role = $_POST['role'];
@@ -390,7 +390,7 @@ if (isset($_POST['btn_update_status'])) {
                 <form action="admin.php" method="POST" style="display: flex; gap: 8px; margin-bottom: 16px;">
                     <input type="text" name="cat_code" class="form-control" style="margin:0; width: 35%;" placeholder="Mã (VD: SD)" required>
                     <input type="text" name="cat_name" class="form-control" style="margin:0;" placeholder="Tên hiển thị (VD: Super Deformed)" required>
-                    <button type="submit" name="btn_add_cat" class="mini-add-btn" style="width: auto; padding: 0 14px;">+ Thêm</button>
+                    <button type="submit" name="btn_add_cat" class="mini-add-btn" style="width: auto; padding: 0 14px;">Thêm</button>
                 </form>
 
                 <table class="admin-table">
