@@ -35,9 +35,8 @@ $current_spec = isset($specs[$grade]) ? $specs[$grade] : $specs['MG'];
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?php echo htmlspecialchars($product['name']); ?> - GUNPLA HUB</title>
     <link href="https://googleapis.com" rel="stylesheet">
-    <!-- Nhúng CSS chung và CSS riêng của trang chi tiết -->
     <link rel="stylesheet" href="css/trangchu.css">
-    <link rel="stylesheet" href="css/chitietsanpham.css">
+    <link rel="stylesheet" href="css/chitietsanpham.css?v=4">
 </head>
 <body>
 
@@ -103,6 +102,12 @@ $current_spec = isset($specs[$grade]) ? $specs[$grade] : $specs['MG'];
             </div>
         </div>
     </main>
+
+    <!-- Khung thẻ nổi hiển thị toàn bộ ảnh khi rê chuột -->
+    <div id="floating-preview" class="floating-preview-card">
+        <img src="<?php echo htmlspecialchars($product['image']); ?>" alt="Full Preview">
+        <div class="floating-preview-caption">🔍 XEM TOÀN CẢNH: <?php echo htmlspecialchars($product['name']); ?></div>
+    </div>
 
     <!-- Nhúng Footer & Ngăn kéo Giỏ hàng dùng chung -->
     <?php include 'components/footer.html'; ?>
@@ -230,11 +235,29 @@ $current_spec = isset($specs[$grade]) ? $specs[$grade] : $specs['MG'];
                     cart = [];
                     saveAndRenderCart();
                     toggleCart();
-                } else {
+                    } else {
                     alert(result.message);
-                }
-            } catch (error) {
-                alert('Không thể kết nối tới máy chủ!');
-            }
-        }
-
+                    }
+                    } catch (error) {
+                    alert('Không thể kết nối tới máy chủ!');
+                    }
+                    }
+                    saveAndRenderCart();
+                    // --- HIỆU ỨNG BẬT KHUNG THẺ NỔI XEM TOÀN BỘ ẢNH MƯỢT MÀ ---
+                    const sourceImgBox = document.querySelector('.detail-img-box');
+                    const floatingCard = document.getElementById('floating-preview');
+                    if (sourceImgBox && floatingCard) {
+                    sourceImgBox.addEventListener('mouseenter', () => {
+                    floatingCard.classList.add('show');
+                    });
+                    sourceImgBox.addEventListener('mousemove', (e) => {
+                    const rect = sourceImgBox.getBoundingClientRect();
+                    const offsetX = ((e.clientX - rect.left) / rect.width - 0.5) * 20;
+                    const offsetY = ((e.clientY - rect.top) / rect.height - 0.5) * 20;
+                    floatingCard.style.transform = translate(calc(-50% + ${offsetX}px), calc(-50% + ${offsetY}px)) scale(1);
+                    });
+                    sourceImgBox.addEventListener('mouseleave', () => {
+                    floatingCard.classList.remove('show');
+                    floatingCard.style.transform = 'translate(-50%, -50%) scale(0.85)';
+                    });
+                    }
