@@ -1,26 +1,6 @@
 <?php
+require_once 'database.php';
 session_start();
-
-// Kết nối tới MySQL Server và tự động tạo Database nếu chưa có
-$conn = new mysqli("localhost", "root", "");
-if ($conn->connect_error) {
-    die("Kết nối MySQL thất bại: " . $conn->connect_error);
-}
-
-$conn->query("CREATE DATABASE IF NOT EXISTS web_mohinh CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
-$conn->select_db("web_mohinh");
-$conn->set_charset("utf8mb4");
-
-// Tự động tạo bảng users nếu chưa có
-$sql_table = "CREATE TABLE IF NOT EXISTS users (
-    id INT AUTO_INCREMENT PRIMARY KEY,
-    username VARCHAR(50) NOT NULL UNIQUE,
-    email VARCHAR(100) NOT NULL UNIQUE,
-    password VARCHAR(255) NOT NULL,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-)";
-$conn->query($sql_table);
-
 
 $message = "";
 $msg_type = ""; // 'success' hoặc 'error'
@@ -77,6 +57,7 @@ if (isset($_POST['btn_login'])) {
 
     if ($row = $result->fetch_assoc()) {
         if (password_verify($password, $row['password'])) {
+             session_regenerate_id(true);
             $_SESSION['user_id'] = $row['id'];
             $_SESSION['username'] = $row['username'];
             $_SESSION['role'] = $row['role']; // Lưu quyền vào Session

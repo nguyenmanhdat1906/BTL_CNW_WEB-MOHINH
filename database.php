@@ -39,15 +39,6 @@ $conn->query("CREATE TABLE IF NOT EXISTS order_items (
     FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE
 )");
 
-// 4. Tạo bảng tài khoản người dùng (users)
-$conn->query("CREATE TABLE IF NOT EXISTS users (
-    id INT AUTO_INCREMENT PRIMARY KEY,
-    username VARCHAR(50) NOT NULL UNIQUE,
-    email VARCHAR(100) NOT NULL UNIQUE,
-    password VARCHAR(255) NOT NULL,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-)");
-
 // Chèn sẵn dữ liệu mẫu nếu bảng products đang trống
 $check_prod = $conn->query("SELECT COUNT(*) as total FROM products")->fetch_assoc();
 if ($check_prod['total'] == 0) {
@@ -60,7 +51,7 @@ if ($check_prod['total'] == 0) {
         ('RG MSN-04 Sazabi', 'RG', 'Char\'s Counterattack', 1100000, 'images/wallpaperflare.com_wallpaper.jpg')
     ");
 }
-// 5. Tạo bảng users và thêm cột phân quyền (role)
+// 4. Tạo bảng users và thêm cột phân quyền (role)
 $conn->query("CREATE TABLE IF NOT EXISTS users (
     id INT AUTO_INCREMENT PRIMARY KEY,
     username VARCHAR(50) NOT NULL UNIQUE,
@@ -82,7 +73,7 @@ if ($check_admin && $check_admin->num_rows == 0) {
     $admin_pass = password_hash("admin123", PASSWORD_DEFAULT);
     $conn->query("INSERT INTO users (username, email, password, role) VALUES ('admin', 'admin@gunplahub.vn', '$admin_pass', 'admin')");
 }
-// 6. Tạo bảng danh mục/menu phân cấp (categories)
+// 5. Tạo bảng danh mục/menu phân cấp (categories)
 $conn->query("CREATE TABLE IF NOT EXISTS categories (
     id INT AUTO_INCREMENT PRIMARY KEY,
     code VARCHAR(20) NOT NULL UNIQUE,
