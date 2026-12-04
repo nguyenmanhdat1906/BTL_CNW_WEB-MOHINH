@@ -36,7 +36,7 @@ $current_spec = isset($specs[$grade]) ? $specs[$grade] : $specs['MG'];
     <title><?php echo htmlspecialchars($product['name']); ?> - GUNPLA HUB</title>
     <link href="https://googleapis.com" rel="stylesheet">
     <link rel="stylesheet" href="css/trangchu.css">
-    <link rel="stylesheet" href="css/chitietsanpham.css?v=4">
+    <link rel="stylesheet" href="css/chitietsanpham.css?v=9">
 </head>
 <body>
 
@@ -48,9 +48,9 @@ $current_spec = isset($specs[$grade]) ? $specs[$grade] : $specs['MG'];
             <a href="trangchu.php">← Quay lại Kho mô hình</a> / <span><?php echo htmlspecialchars($product['grade']); ?></span> / <span><?php echo htmlspecialchars($product['name']); ?></span>
         </div>
 
-        <!-- Khung chi tiết sản phẩm kính mờ -->
+        <!-- Khung chi tiết sản phẩm kính mờ (Ảnh tự nở rộng liền mạch khi rê chuột) -->
         <div class="detail-glass-box">
-            <div class="detail-img-box">
+            <div class="detail-img-box" onclick="openLayer3()">
                 <img src="<?php echo htmlspecialchars($product['image']); ?>" alt="<?php echo htmlspecialchars($product['name']); ?>">
             </div>
 
@@ -103,10 +103,12 @@ $current_spec = isset($specs[$grade]) ? $specs[$grade] : $specs['MG'];
         </div>
     </main>
 
-    <!-- Khung thẻ nổi hiển thị toàn bộ ảnh khi rê chuột -->
-    <div id="floating-preview" class="floating-preview-card">
-        <img src="<?php echo htmlspecialchars($product['image']); ?>" alt="Full Preview">
-        <div class="floating-preview-caption">🔍 XEM TOÀN CẢNH: <?php echo htmlspecialchars($product['name']); ?></div>
+    <!-- LỚP 3: Khung phóng to đồng đều giữa màn hình khi BẤM CHUỘT -->
+    <div id="layer3-backdrop" class="layer3-backdrop" onclick="closeLayer3()"></div>
+    <div id="layer3-modal" class="layer3-modal">
+        <button type="button" class="layer3-close" onclick="closeLayer3()">✕</button>
+        <img src="<?php echo htmlspecialchars($product['image']); ?>" alt="<?php echo htmlspecialchars($product['name']); ?>">
+        <div class="layer3-title"><?php echo htmlspecialchars($product['name']); ?></div>
     </div>
 
     <!-- Nhúng Footer & Ngăn kéo Giỏ hàng dùng chung -->
@@ -231,33 +233,32 @@ $current_spec = isset($specs[$grade]) ? $specs[$grade] : $specs['MG'];
                 });
                 const result = await response.json();
                 if (result.status === 'success') {
-                    alert(result.message);
-                    cart = [];
-                    saveAndRenderCart();
-                    toggleCart();
-                    } else {
-                    alert(result.message);
+                        alert(result.message);
+                        cart = [];
+                        saveAndRenderCart();
+                        toggleCart();
+                } else {
+                        alert(result.message);
                     }
-                    } catch (error) {
-                    alert('Không thể kết nối tới máy chủ!');
+                } catch (error) {
+                        alert('Không thể kết nối tới máy chủ!');
                     }
-                    }
-                    saveAndRenderCart();
-                    // --- HIỆU ỨNG BẬT KHUNG THẺ NỔI XEM TOÀN BỘ ẢNH MƯỢT MÀ ---
-                    const sourceImgBox = document.querySelector('.detail-img-box');
-                    const floatingCard = document.getElementById('floating-preview');
-                    if (sourceImgBox && floatingCard) {
-                    sourceImgBox.addEventListener('mouseenter', () => {
-                    floatingCard.classList.add('show');
-                    });
-                    sourceImgBox.addEventListener('mousemove', (e) => {
-                    const rect = sourceImgBox.getBoundingClientRect();
-                    const offsetX = ((e.clientX - rect.left) / rect.width - 0.5) * 20;
-                    const offsetY = ((e.clientY - rect.top) / rect.height - 0.5) * 20;
-                    floatingCard.style.transform = translate(calc(-50% + ${offsetX}px), calc(-50% + ${offsetY}px)) scale(1);
-                    });
-                    sourceImgBox.addEventListener('mouseleave', () => {
-                    floatingCard.classList.remove('show');
-                    floatingCard.style.transform = 'translate(-50%, -50%) scale(0.85)';
-                    });
-                    }
+                }
+                    aveAndRenderCart();
+                // --- MỞ / ĐÓNG LỚP 3 KHI BẤM CHUỘT VÀO ẢNH ---
+                const layer3Backdrop = document.getElementById('layer3-backdrop');
+                const layer3Modal = document.getElementById('layer3-modal');
+                function openLayer3() {
+                    layer3Backdrop.classList.add('active');
+                    layer3Modal.classList.add('active');
+                }
+                function closeLayer3() {
+                    layer3Backdrop.classList.remove('active');
+                    layer3Modal.classList.remove('active');
+                }
+                    document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') closeLayer3();
+        });
+    </script>
+</body>
+</html>
