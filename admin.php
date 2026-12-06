@@ -205,14 +205,31 @@ if (isset($_GET['del_user'])) {
 
 // --- 4. CẬP NHẬT TRẠNG THÁI ĐƠN HÀNG ---
 if (isset($_POST['btn_update_status'])) {
-    $order_id = (int)$_POST['order_id'];
-    $status = $_POST['status'];
-    $stmt = $conn->prepare("UPDATE orders SET status = ? WHERE id = ?");
-    $stmt->bind_param("si", $status, $order_id);
-    $stmt->execute();
-    $stmt->close();
-    $alert = "Đã cập nhật trạng thái đơn hàng #$order_id!";
+    $order_id = (int)($_POST['order_id'] ?? 0);
+    $statusInput = $_POST['status'] ?? '';
+    $status = is_string($statusInput) ? trim($statusInput) : '';
+    $allowedStatuses = ['Chờ xác nhận', 'Đang xử lý', 'Đang giao hàng', 'Đã giao hàng', 'Đã hủy'];
+
+    if ($order_id <= 0 || !in_array($status, $allowedStatuses, true)) {
+        $alert = "Lỗi: Mã đơn hàng hoặc trạng thái không hợp lệ!";
+    } else {
+        $stmt = $conn->prepare("
+            UPDATE orders
+            SET cancelled_at = CASE
+                    WHEN ? = 'Đã hủy' THEN
+                        CASE WHEN status = 'Đã hủy' THEN cancelled_at ELSE CURRENT_TIMESTAMP END
+                    ELSE NULL
+                END,
+                status = ?
+            WHERE id = ?
+        ");
+        $stmt->bind_param("ssi", $status, $status, $order_id);
+        $stmt->execute();
+        $stmt->close();
+        $alert = "Đã cập nhật trạng thái đơn hàng #$order_id!";
+    }
 }
+
 ?>
 <!DOCTYPE html>
 <html lang="vi">
@@ -437,6 +454,7 @@ if (isset($_POST['btn_update_status'])) {
 
             <div class="glass-panel table-responsive">
                 <h3>QUẢN LÝ ĐƠN HÀNG</h3>
+                <p class="order-delete-note">Đơn đã hủy sẽ tự động xóa sau 48 giờ.</p>
                 <table class="admin-table">
                     <thead>
                         <tr>
@@ -445,16 +463,18 @@ if (isset($_POST['btn_update_status'])) {
                             <th>Sản phẩm</th>
                             <th>Tổng tiền</th>
                             <th>Cập nhật trạng thái</th>
+                            <th>Lịch tự xóa</th>
                         </tr>
                     </thead>
                     <tbody>
                         <?php
                         $orders = $conn->query("
                             SELECT o.id, o.customer_name, o.total_price, o.status, o.created_at,
-                                   COUNT(oi.id) AS item_count
+                                   o.cancelled_at, COUNT(oi.id) AS item_count,
+                                   DATE_ADD(o.cancelled_at, INTERVAL 2 DAY) AS auto_delete_at
                             FROM orders o
                             LEFT JOIN order_items oi ON oi.order_id = o.id
-                            GROUP BY o.id, o.customer_name, o.total_price, o.status, o.created_at
+                            GROUP BY o.id, o.customer_name, o.total_price, o.status, o.created_at, o.cancelled_at
                             ORDER BY o.id DESC
                         ");
                         $orderStatuses = ['Chờ xác nhận', 'Đang xử lý', 'Đang giao hàng', 'Đã giao hàng', 'Đã hủy'];
@@ -486,6 +506,15 @@ if (isset($_POST['btn_update_status'])) {
                                         </select>
                                         <button type="submit" name="btn_update_status" class="btn-save-status">Lưu</button>
                                     </form>
+                                </td>
+                                <td>
+                                    <?php if ($order['status'] === 'Đã hủy' && $order['auto_delete_at']): ?>
+                                        <span class="auto-delete-time">
+                                            Tự xóa: <?php echo date('d/m/Y H:i', strtotime($order['auto_delete_at'])); ?>
+                                        </span>
+                                    <?php else: ?>
+                                        <span class="auto-delete-muted">—</span>
+                                    <?php endif; ?>
                                 </td>
                             </tr>
                         <?php

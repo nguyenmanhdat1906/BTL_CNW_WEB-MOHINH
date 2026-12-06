@@ -26,8 +26,23 @@ $conn->query("CREATE TABLE IF NOT EXISTS orders (
     address TEXT NOT NULL,
     total_price INT NOT NULL,
     status VARCHAR(50) DEFAULT 'Chờ xác nhận',
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    cancelled_at DATETIME DEFAULT NULL
 )");
+
+// Ghi nhận thời điểm hủy để chỉ cho phép xóa sau đủ 48 giờ.
+$check_cancelled_at = $conn->query("SHOW COLUMNS FROM orders LIKE 'cancelled_at'");
+if (!$check_cancelled_at) {
+    die("Không thể kiểm tra cấu trúc thời gian hủy đơn hàng: " . $conn->error);
+}
+if ($check_cancelled_at->num_rows == 0) {
+    if (!$conn->query("ALTER TABLE orders ADD cancelled_at DATETIME DEFAULT NULL")) {
+        die("Không thể thêm cột thời gian hủy đơn hàng: " . $conn->error);
+    }
+    if (!$conn->query("UPDATE orders SET cancelled_at = CURRENT_TIMESTAMP WHERE status = 'Đã hủy'")) {
+        die("Không thể khởi tạo thời gian hủy cho các đơn cũ: " . $conn->error);
+    }
+}
 
 // 3. Tạo bảng chi tiết từng món trong đơn hàng (order_items)
 $conn->query("CREATE TABLE IF NOT EXISTS order_items (
@@ -38,6 +53,17 @@ $conn->query("CREATE TABLE IF NOT EXISTS order_items (
     price INT NOT NULL,
     FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE
 )");
+
+// Dọn tự động các đơn đã hủy đủ 48 giờ khi ứng dụng nhận request.
+$expired_orders = $conn->query("
+    DELETE FROM orders
+    WHERE status = 'Đã hủy'
+      AND cancelled_at IS NOT NULL
+      AND cancelled_at <= DATE_SUB(CURRENT_TIMESTAMP, INTERVAL 2 DAY)
+");
+if (!$expired_orders) {
+    die("Không thể tự động xóa các đơn hàng đã hủy quá hạn: " . $conn->error);
+}
 
 // Chèn sẵn dữ liệu mẫu nếu bảng products đang trống
 $check_prod = $conn->query("SELECT COUNT(*) as total FROM products")->fetch_assoc();

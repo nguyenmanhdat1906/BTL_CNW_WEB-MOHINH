@@ -212,6 +212,23 @@
     color: #070b14;
 }
 
+.order-delete-note {
+    margin: -6px 0 12px;
+    color: rgba(255, 255, 255, 0.55);
+    font-size: 12px;
+}
+
+.auto-delete-time,
+.auto-delete-muted {
+    color: rgba(255, 255, 255, 0.4);
+    font-size: 11px;
+    white-space: nowrap;
+}
+
+.auto-delete-time {
+    color: #facc15;
+}
+
 @media (max-width: 960px) {
     .admin-grid {
         grid-template-columns: 1fr;
