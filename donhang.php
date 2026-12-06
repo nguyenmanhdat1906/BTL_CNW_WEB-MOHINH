@@ -1,5 +1,5 @@
 <?php
-require_once 'permission.php';
+require_once 'includes/permission.php';
 
 if (!isset($_SESSION['username'])) {
     header("Location: login.php");
@@ -181,7 +181,7 @@ $username = $_SESSION['username'];
             const totalPrice = cart.reduce((sum, item) => sum + item.price * item.qty, 0);
 
             try {
-                const response = await fetch('luu_donhang.php', {
+                const response = await fetch('actions/luu_donhang.php', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({

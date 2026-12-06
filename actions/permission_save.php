@@ -1,5 +1,5 @@
 <?php
-require_once 'permission.php';
+require_once __DIR__ . '/../includes/permission.php';
 requireAdmin();
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -67,7 +67,7 @@ if ($userIdInput !== null) {
         exit('Không thể lưu quyền cho tài khoản. Vui lòng thử lại.');
     }
 
-    header('Location: permission_manage.php?user_id=' . $userId);
+    header('Location: ../permission_manage.php?user_id=' . $userId);
     exit();
 }
 
@@ -106,5 +106,5 @@ try {
     exit('Không thể lưu phân quyền. Vui lòng thử lại.');
 }
 
-header('Location: permission_manage.php?role=' . urlencode($selectedRole));
+header('Location: ../permission_manage.php?role=' . urlencode($selectedRole));
 exit();

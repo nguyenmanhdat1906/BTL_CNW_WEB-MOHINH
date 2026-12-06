@@ -1,6 +1,6 @@
 <?php
 session_start();
-require_once 'database.php';
+require_once 'includes/database.php';
 
 // Lấy ID sản phẩm từ URL (?id=...)
 $id = isset($_GET['id']) ? (int)$_GET['id'] : 0;
@@ -220,7 +220,7 @@ $current_spec = isset($specs[$grade]) ? $specs[$grade] : $specs['MG'];
             const totalPrice = cart.reduce((sum, item) => sum + item.price * item.qty, 0);
 
             try {
-                const response = await fetch('luu_donhang.php', {
+                const response = await fetch('actions/luu_donhang.php', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({

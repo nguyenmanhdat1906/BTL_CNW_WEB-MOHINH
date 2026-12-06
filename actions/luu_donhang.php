@@ -1,6 +1,6 @@
 <?php
 header('Content-Type: application/json');
-require_once 'permission.php';
+require_once __DIR__ . '/../includes/permission.php';
 
 if (!hasPermission('order.create')) {
     http_response_code(403);

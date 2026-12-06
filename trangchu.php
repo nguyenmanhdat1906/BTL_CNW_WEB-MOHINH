@@ -1,6 +1,6 @@
 <?php
 session_start();
-require_once 'database.php';
+require_once 'includes/database.php';
 ?>
 <!DOCTYPE html>
 <html lang="vi">
@@ -201,7 +201,7 @@ require_once 'database.php';
             const totalPrice = cart.reduce((sum, item) => sum + item.price * item.qty, 0);
 
             try {
-                const response = await fetch('luu_donhang.php', {
+                const response = await fetch('actions/luu_donhang.php', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({

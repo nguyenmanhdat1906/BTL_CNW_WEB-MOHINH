@@ -1,5 +1,5 @@
 <?php
-require_once 'permission.php';
+require_once 'includes/permission.php';
 requireAdmin();
 
 $accountUser = null;
@@ -166,7 +166,7 @@ $csrfToken = getCsrfToken();
                 <?php endif; ?>
             <?php endif; ?>
 
-            <form action="permission_save.php" method="POST">
+            <form action="actions/permission_save.php" method="POST">
                 <?php if ($accountUser): ?>
                     <input type="hidden" name="user_id" value="<?php echo (int)$accountUser['id']; ?>">
                 <?php else: ?>

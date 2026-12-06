@@ -8,7 +8,7 @@ if (!isset($_SESSION['username'])) {
     exit();
 }
 
-require_once 'permission.php';
+require_once 'includes/permission.php';
 $csrfToken = getCsrfToken();
 $adminPermissions = ['product.manage', 'category.manage', 'order.manage', 'user.manage', 'permission.manage'];
 if (!hasAnyPermission($adminPermissions)) {
