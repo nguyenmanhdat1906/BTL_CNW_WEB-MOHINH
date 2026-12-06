@@ -14,20 +14,24 @@ $username = $_SESSION['username'];
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Lịch sử đơn hàng Pilot - GUNPLA HUB</title>
-    <link href="https://googleapis.com" rel="stylesheet">
-    <link rel="stylesheet" href="css/trangchu.css">
-    <link rel="stylesheet" href="css/donhang.css">
+    <title>Lịch sử đơn hàng - GUNPLA HUB</title>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/trangchu.css?v=3">
+    <link rel="stylesheet" href="css/donhang.css?v=2">
 </head>
 <body>
-
     <?php include 'components/header.html'; ?>
 
     <main class="order-history-container">
         <div class="glass-panel">
-            <h2 class="history-title">
-                LỊCH SỬ ĐƠN HÀNG CỦA PILOT: <?php echo htmlspecialchars(strtoupper($username)); ?>
-            </h2>
+            <div class="orders-heading">
+                <div>
+                    <span class="eyebrow">TRUNG TÂM PILOT</span>
+                    <h1>Lịch sử đơn hàng</h1>
+                    <p>Tài khoản: <strong><?php echo htmlspecialchars($username); ?></strong></p>
+                </div>
+                <a href="trangchu.php#products" class="shop-more-btn">Tiếp tục mua sắm</a>
+            </div>
 
             <?php
             $stmt = $conn->prepare("SELECT * FROM orders WHERE customer_name = ? ORDER BY id DESC");
@@ -36,43 +40,213 @@ $username = $_SESSION['username'];
             $orders = $stmt->get_result();
 
             if ($orders->num_rows > 0):
-                while ($o = $orders->fetch_assoc()):
-                    $oid = $o['id'];
-                    $items = $conn->query("SELECT * FROM order_items WHERE order_id = $oid");
+                $orderCount = $orders->num_rows;
+                $grandTotal = 0;
+                $orderRows = [];
+                while ($row = $orders->fetch_assoc()) {
+                    $orderRows[] = $row;
+                    $grandTotal += (float)$row['total_price'];
+                }
             ?>
-                <div class="order-card">
-                    <div class="order-card-header">
-                        <div>
-                            <strong class="order-code">MÃ ĐƠN #<?php echo $oid; ?></strong>
-                            <span class="order-date">Ngày đặt: <?php echo $o['created_at']; ?></span>
-                        </div>
-                        <span class="badge" style="margin: 0;"><?php echo htmlspecialchars($o['status']); ?></span>
+                <div class="order-summary">
+                    <div class="summary-item">
+                        <span>Tổng đơn hàng</span>
+                        <strong><?php echo $orderCount; ?></strong>
                     </div>
-
-                    <?php while ($it = $items->fetch_assoc()): ?>
-                        <div class="order-item-row">
-                            <span>• <?php echo htmlspecialchars($it['product_name']); ?> <strong>(x<?php echo $it['quantity']; ?>)</strong></span>
-                            <span><?php echo number_format($it['price'] * $it['quantity'], 0, ',', '.'); ?>₫</span>
-                        </div>
-                    <?php endwhile; ?>
-
-                    <div class="order-card-footer">
-                        <span class="order-address">📍 Giao tới: <?php echo htmlspecialchars($o['address']); ?> (<?php echo htmlspecialchars($o['phone']); ?>)</span>
-                        <strong class="order-total-amount">
-                            Tổng: <?php echo number_format($o['total_price'], 0, ',', '.'); ?>₫
-                        </strong>
+                    <div class="summary-item">
+                        <span>Tổng chi tiêu</span>
+                        <strong><?php echo number_format($grandTotal, 0, ',', '.'); ?>₫</strong>
                     </div>
                 </div>
-            <?php
-                endwhile;
+
+                <?php foreach ($orderRows as $o):
+                    $oid = (int)$o['id'];
+                    $itemStmt = $conn->prepare("SELECT product_name, quantity, price FROM order_items WHERE order_id = ?");
+                    $itemStmt->bind_param("i", $oid);
+                    $itemStmt->execute();
+                    $items = $itemStmt->get_result();
+
+                    $rawStatus = (string)$o['status'];
+                    $statusKey = mb_strtolower(trim($rawStatus), 'UTF-8');
+                    $statusClasses = [
+                        'pending' => 'status-pending',
+                        'chờ xử lý' => 'status-pending',
+                        'cho xu ly' => 'status-pending',
+                        'đang xử lý' => 'status-processing',
+                        'dang xu ly' => 'status-processing',
+                        'đã xác nhận' => 'status-processing',
+                        'da xac nhan' => 'status-processing',
+                        'đang giao' => 'status-processing',
+                        'dang giao' => 'status-processing',
+                        'đã giao' => 'status-completed',
+                        'da giao' => 'status-completed',
+                        'hoàn thành' => 'status-completed',
+                        'hoan thanh' => 'status-completed',
+                        'đã hủy' => 'status-cancelled',
+                        'da huy' => 'status-cancelled'
+                    ];
+                    $cssClass = $statusClasses[$statusKey] ?? 'status-pending';
+                ?>
+                    <article class="order-card">
+                        <header class="order-card-header">
+                            <div>
+                                <strong class="order-code">MÃ ĐƠN #<?php echo $oid; ?></strong>
+                                <span class="order-date">Ngày đặt: <?php echo date('d/m/Y - H:i', strtotime($o['created_at'])); ?></span>
+                            </div>
+                            <span class="order-status <?php echo $cssClass; ?>"><?php echo htmlspecialchars($rawStatus); ?></span>
+                        </header>
+
+                        <div class="order-items">
+                            <?php while ($it = $items->fetch_assoc()):
+                                $lineTotal = (float)$it['price'] * (int)$it['quantity'];
+                            ?>
+                                <div class="order-item-row">
+                                    <div class="item-name">
+                                        <span class="item-dot"></span>
+                                        <span><?php echo htmlspecialchars($it['product_name']); ?></span>
+                                        <strong>x<?php echo (int)$it['quantity']; ?></strong>
+                                    </div>
+                                    <span class="item-price"><?php echo number_format($lineTotal, 0, ',', '.'); ?>₫</span>
+                                </div>
+                            <?php endwhile; ?>
+                        </div>
+
+                        <footer class="order-card-footer">
+                            <div class="order-address">
+                                <span class="address-icon">📍</span>
+                                <div>
+                                    <small>Địa chỉ giao hàng</small>
+                                    <strong><?php echo htmlspecialchars($o['address']); ?></strong>
+                                    <span>SĐT: <?php echo htmlspecialchars($o['phone']); ?></span>
+                                </div>
+                            </div>
+                            <div class="order-total">
+                                <small>Tổng thanh toán</small>
+                                <strong><?php echo number_format($o['total_price'], 0, ',', '.'); ?>₫</strong>
+                            </div>
+                        </footer>
+                    </article>
+                <?php
+                    $itemStmt->close();
+                endforeach;
             else:
-                echo "<p class='empty-order-msg'>Bạn chưa có đơn hàng nào. Hãy quay lại <a href='trangchu.php'>Kho mô hình</a> để chọn sản phẩm nhé!</p>";
-            endif;
-            $stmt->close();
             ?>
+                <div class="empty-order">
+                    <div class="empty-order-icon">📦</div>
+                    <h2>Chưa có đơn hàng</h2>
+                    <p>Pilot chưa ghi nhận đơn hàng nào. Hãy ghé Kho mô hình để bắt đầu.</p>
+                    <a href="trangchu.php#products" class="shop-more-btn">Khám phá mô hình</a>
+                </div>
+            <?php endif; $stmt->close(); ?>
         </div>
     </main>
 
     <?php include 'components/footer.html'; ?>
+
+    <script>
+        let cart = JSON.parse(localStorage.getItem('gunpla_cart')) || [];
+
+        function toggleCart() {
+            document.getElementById('cart-drawer').classList.toggle('open');
+            document.getElementById('cart-overlay').classList.toggle('show');
+        }
+
+        function changeQty(index, delta) {
+            cart[index].qty += delta;
+            if (cart[index].qty <= 0) cart.splice(index, 1);
+            saveAndRenderCart();
+        }
+
+        function removeItem(index) {
+            cart.splice(index, 1);
+            saveAndRenderCart();
+        }
+
+        async function checkout() {
+            if (cart.length === 0) {
+                alert('Giỏ hàng của bạn đang trống!');
+                return;
+            }
+
+            const cusName = document.getElementById('cus-name').value.trim();
+            const cusPhone = document.getElementById('cus-phone').value.trim();
+            const cusAddress = document.getElementById('cus-address').value.trim();
+
+            if (!cusName || !cusPhone || !cusAddress) {
+                alert('Vui lòng điền đầy đủ tên, số điện thoại và địa chỉ giao hàng!');
+                return;
+            }
+
+            const totalPrice = cart.reduce((sum, item) => sum + item.price * item.qty, 0);
+
+            try {
+                const response = await fetch('luu_donhang.php', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        customer_name: cusName,
+                        phone: cusPhone,
+                        address: cusAddress,
+                        total_price: totalPrice,
+                        items: cart
+                    })
+                });
+                const result = await response.json();
+                if (result.status === 'success') {
+                    alert(result.message);
+                    cart = [];
+                    saveAndRenderCart();
+                    toggleCart();
+                    window.location.reload();
+                } else {
+                    alert(result.message || 'Không thể tạo đơn hàng!');
+                }
+            } catch (error) {
+                alert('Không thể kết nối máy chủ. Vui lòng thử lại!');
+            }
+        }
+
+        function saveAndRenderCart() {
+            localStorage.setItem('gunpla_cart', JSON.stringify(cart));
+            const count = document.getElementById('cart-count');
+            const items = document.getElementById('cart-items');
+            const total = document.getElementById('cart-total-price');
+            if (count) count.innerText = cart.reduce((sum, item) => sum + item.qty, 0);
+            if (!items || !total) return;
+
+            if (cart.length === 0) {
+                items.innerHTML = '<p class="empty-cart">Chưa có mô hình nào trong kho của bạn.</p>';
+                total.innerText = '0₫';
+                return;
+            }
+
+            let html = '';
+            let sum = 0;
+            cart.forEach((item, index) => {
+                sum += item.price * item.qty;
+                html += `<div class="cart-item">
+                    <img src="${item.image}" alt="${item.name}">
+                    <div class="item-details">
+                        <h4>${item.name}</h4>
+                        <span class="item-price">${item.price.toLocaleString('vi-VN')}₫</span>
+                        <div class="qty-controls">
+                            <button onclick="changeQty(${index}, -1)">-</button><span>${item.qty}</span>
+                            <button onclick="changeQty(${index}, 1)">+</button>
+                        </div>
+                    </div>
+                    <button class="remove-btn" onclick="removeItem(${index})">🗑</button>
+                </div>`;
+            });
+            items.innerHTML = html;
+            total.innerText = sum.toLocaleString('vi-VN') + '₫';
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            saveAndRenderCart();
+            document.querySelectorAll('.nav-links a').forEach(link => {
+                if (link.getAttribute('href') === 'donhang.php') link.classList.add('active');
+            });
+        });
+    </script>
 </body>
 </html>
