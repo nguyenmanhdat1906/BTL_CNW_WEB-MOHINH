@@ -220,15 +220,24 @@ if (isset($_POST['btn_update_status'])) {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Xưởng Quản Trị (Admin) - GUNPLA HUB</title>
-    <link href="https://googleapis.com" rel="stylesheet">
-    <link rel="stylesheet" href="css/trangchu.css">
-    <link rel="stylesheet" href="css/admin.css">
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/trangchu.css?v=3">
+    <link rel="stylesheet" href="css/admin.css?v=2">
 </head>
 <body>
 
     <?php include 'components/header.html'; ?>
 
     <main class="admin-container">
+        <div class="admin-heading">
+            <div>
+                <span class="admin-eyebrow">GUNPLA HUB · CONTROL CENTER</span>
+                <h1>Xưởng quản trị</h1>
+                <p>Quản lý sản phẩm, tài khoản, danh mục và đơn hàng.</p>
+            </div>
+            <a href="trangchu.php" class="admin-home-link">← Về cửa hàng</a>
+        </div>
+
         <?php if ($alert): ?>
             <div class="alert-banner">✓ <?php echo htmlspecialchars($alert); ?></div>
         <?php endif; ?>
@@ -397,3 +406,107 @@ if (isset($_POST['btn_update_status'])) {
                     <thead>
                         <tr>
                             <th>Mã Menu</th>
+                            <th>Tên danh mục</th>
+                            <th>Hành động</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php
+                        $categories = $conn->query("SELECT id, code, name FROM categories ORDER BY id ASC");
+                        if ($categories && $categories->num_rows > 0):
+                            while ($category = $categories->fetch_assoc()):
+                        ?>
+                            <tr>
+                                <td><span class="category-code"><?php echo htmlspecialchars($category['code']); ?></span></td>
+                                <td><?php echo htmlspecialchars($category['name']); ?></td>
+                                <td>
+                                    <a href="admin.php?del_cat=<?php echo (int)$category['id']; ?>"
+                                       class="btn-del"
+                                       onclick="return confirm('Xóa danh mục này?')">Xóa</a>
+                                </td>
+                            </tr>
+                        <?php
+                            endwhile;
+                        else:
+                        ?>
+                            <tr><td colspan="3" class="empty-table">Chưa có danh mục nào.</td></tr>
+                        <?php endif; ?>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="glass-panel table-responsive">
+                <h3>QUẢN LÝ ĐƠN HÀNG</h3>
+                <table class="admin-table">
+                    <thead>
+                        <tr>
+                            <th>Mã đơn</th>
+                            <th>Khách hàng</th>
+                            <th>Sản phẩm</th>
+                            <th>Tổng tiền</th>
+                            <th>Cập nhật trạng thái</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php
+                        $orders = $conn->query("
+                            SELECT o.id, o.customer_name, o.total_price, o.status, o.created_at,
+                                   COUNT(oi.id) AS item_count
+                            FROM orders o
+                            LEFT JOIN order_items oi ON oi.order_id = o.id
+                            GROUP BY o.id, o.customer_name, o.total_price, o.status, o.created_at
+                            ORDER BY o.id DESC
+                        ");
+                        $orderStatuses = ['Chờ xác nhận', 'Đang xử lý', 'Đang giao hàng', 'Đã giao hàng', 'Đã hủy'];
+                        if ($orders && $orders->num_rows > 0):
+                            while ($order = $orders->fetch_assoc()):
+                                $currentStatus = (string)$order['status'];
+                                $availableStatuses = $orderStatuses;
+                                if ($currentStatus !== '' && !in_array($currentStatus, $availableStatuses, true)) {
+                                    array_unshift($availableStatuses, $currentStatus);
+                                }
+                        ?>
+                            <tr>
+                                <td>
+                                    <strong class="order-id">#<?php echo (int)$order['id']; ?></strong>
+                                    <span class="table-sub"><?php echo date('d/m/Y H:i', strtotime($order['created_at'])); ?></span>
+                                </td>
+                                <td><?php echo htmlspecialchars($order['customer_name']); ?></td>
+                                <td><?php echo (int)$order['item_count']; ?> món</td>
+                                <td class="price-text"><?php echo number_format($order['total_price'], 0, ',', '.'); ?>₫</td>
+                                <td>
+                                    <form action="admin.php" method="POST" class="status-form">
+                                        <input type="hidden" name="order_id" value="<?php echo (int)$order['id']; ?>">
+                                        <select name="status" class="form-control status-select" aria-label="Trạng thái đơn hàng">
+                                            <?php foreach ($availableStatuses as $availableStatus): ?>
+                                                <option value="<?php echo htmlspecialchars($availableStatus); ?>" <?php echo $currentStatus === $availableStatus ? 'selected' : ''; ?>>
+                                                    <?php echo htmlspecialchars($availableStatus); ?>
+                                                </option>
+                                            <?php endforeach; ?>
+                                        </select>
+                                        <button type="submit" name="btn_update_status" class="btn-save-status">Lưu</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        <?php
+                            endwhile;
+                        else:
+                        ?>
+                            <tr><td colspan="5" class="empty-table">Chưa có đơn hàng nào.</td></tr>
+                        <?php endif; ?>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+
+    <?php include 'components/footer.html'; ?>
+
+    <script>
+        function toggleCart() {
+            document.getElementById('cart-drawer').classList.toggle('open');
+            document.getElementById('cart-overlay').classList.toggle('show');
+        }
+    </script>
+</body>
+</html>
