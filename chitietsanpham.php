@@ -35,9 +35,8 @@ $current_spec = isset($specs[$grade]) ? $specs[$grade] : $specs['MG'];
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?php echo htmlspecialchars($product['name']); ?> - GUNPLA HUB</title>
     <link href="https://googleapis.com" rel="stylesheet">
-    <!-- Nhúng CSS chung và CSS riêng của trang chi tiết -->
     <link rel="stylesheet" href="css/trangchu.css">
-    <link rel="stylesheet" href="css/chitietsanpham.css">
+    <link rel="stylesheet" href="css/chitietsanpham.css?v=9">
 </head>
 <body>
 
@@ -49,9 +48,9 @@ $current_spec = isset($specs[$grade]) ? $specs[$grade] : $specs['MG'];
             <a href="trangchu.php">← Quay lại Kho mô hình</a> / <span><?php echo htmlspecialchars($product['grade']); ?></span> / <span><?php echo htmlspecialchars($product['name']); ?></span>
         </div>
 
-        <!-- Khung chi tiết sản phẩm kính mờ -->
+        <!-- Khung chi tiết sản phẩm kính mờ (Ảnh tự nở rộng liền mạch khi rê chuột) -->
         <div class="detail-glass-box">
-            <div class="detail-img-box">
+            <div class="detail-img-box" onclick="openLayer3()">
                 <img src="<?php echo htmlspecialchars($product['image']); ?>" alt="<?php echo htmlspecialchars($product['name']); ?>">
             </div>
 
@@ -103,6 +102,14 @@ $current_spec = isset($specs[$grade]) ? $specs[$grade] : $specs['MG'];
             </div>
         </div>
     </main>
+
+    <!-- LỚP 3: Khung phóng to đồng đều giữa màn hình khi BẤM CHUỘT -->
+    <div id="layer3-backdrop" class="layer3-backdrop" onclick="closeLayer3()"></div>
+    <div id="layer3-modal" class="layer3-modal">
+        <button type="button" class="layer3-close" onclick="closeLayer3()">✕</button>
+        <img src="<?php echo htmlspecialchars($product['image']); ?>" alt="<?php echo htmlspecialchars($product['name']); ?>">
+        <div class="layer3-title"><?php echo htmlspecialchars($product['name']); ?></div>
+    </div>
 
     <!-- Nhúng Footer & Ngăn kéo Giỏ hàng dùng chung -->
     <?php include 'components/footer.html'; ?>
@@ -226,15 +233,32 @@ $current_spec = isset($specs[$grade]) ? $specs[$grade] : $specs['MG'];
                 });
                 const result = await response.json();
                 if (result.status === 'success') {
-                    alert(result.message);
-                    cart = [];
-                    saveAndRenderCart();
-                    toggleCart();
+                        alert(result.message);
+                        cart = [];
+                        saveAndRenderCart();
+                        toggleCart();
                 } else {
-                    alert(result.message);
+                        alert(result.message);
+                    }
+                } catch (error) {
+                        alert('Không thể kết nối tới máy chủ!');
+                    }
                 }
-            } catch (error) {
-                alert('Không thể kết nối tới máy chủ!');
-            }
-        }
-
+                    aveAndRenderCart();
+                // --- MỞ / ĐÓNG LỚP 3 KHI BẤM CHUỘT VÀO ẢNH ---
+                const layer3Backdrop = document.getElementById('layer3-backdrop');
+                const layer3Modal = document.getElementById('layer3-modal');
+                function openLayer3() {
+                    layer3Backdrop.classList.add('active');
+                    layer3Modal.classList.add('active');
+                }
+                function closeLayer3() {
+                    layer3Backdrop.classList.remove('active');
+                    layer3Modal.classList.remove('active');
+                }
+                    document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') closeLayer3();
+        });
+    </script>
+</body>
+</html>

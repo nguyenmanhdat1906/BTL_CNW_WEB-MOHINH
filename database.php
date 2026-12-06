@@ -39,15 +39,6 @@ $conn->query("CREATE TABLE IF NOT EXISTS order_items (
     FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE
 )");
 
-// 4. Tạo bảng tài khoản người dùng (users)
-$conn->query("CREATE TABLE IF NOT EXISTS users (
-    id INT AUTO_INCREMENT PRIMARY KEY,
-    username VARCHAR(50) NOT NULL UNIQUE,
-    email VARCHAR(100) NOT NULL UNIQUE,
-    password VARCHAR(255) NOT NULL,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-)");
-
 // Chèn sẵn dữ liệu mẫu nếu bảng products đang trống
 $check_prod = $conn->query("SELECT COUNT(*) as total FROM products")->fetch_assoc();
 if ($check_prod['total'] == 0) {
@@ -60,7 +51,7 @@ if ($check_prod['total'] == 0) {
         ('RG MSN-04 Sazabi', 'RG', 'Char\'s Counterattack', 1100000, 'images/wallpaperflare.com_wallpaper.jpg')
     ");
 }
-// 5. Tạo bảng users và thêm cột phân quyền (role)
+// 4. Tạo bảng users và thêm cột phân quyền (role)
 $conn->query("CREATE TABLE IF NOT EXISTS users (
     id INT AUTO_INCREMENT PRIMARY KEY,
     username VARCHAR(50) NOT NULL UNIQUE,
@@ -81,6 +72,62 @@ $check_admin = $conn->query("SELECT id FROM users WHERE username = 'admin'");
 if ($check_admin && $check_admin->num_rows == 0) {
     $admin_pass = password_hash("admin123", PASSWORD_DEFAULT);
     $conn->query("INSERT INTO users (username, email, password, role) VALUES ('admin', 'admin@gunplahub.vn', '$admin_pass', 'admin')");
+}
+// 5. Tạo bảng danh mục/menu phân cấp (categories)
+$conn->query("CREATE TABLE IF NOT EXISTS categories (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    code VARCHAR(20) NOT NULL UNIQUE,
+    name VARCHAR(100) NOT NULL
+)");
+
+// Chèn sẵn danh mục mẫu nếu bảng đang trống
+$check_cat = $conn->query("SELECT COUNT(*) as total FROM categories")->fetch_assoc();
+if ($check_cat['total'] == 0) {
+    $conn->query("INSERT INTO categories (code, name) VALUES 
+        ('HG', 'High Grade (HG 1/144)'),
+        ('RG', 'Real Grade (RG 1/144)'),
+        ('MG', 'Master Grade (MG 1/100)'),
+        ('PG', 'Perfect Grade (PG 1/60)')
+    ");
+}
+// --- BỔ SUNG TỪ TX04 & TX05 (KHÔNG ẢNH HƯỞNG CODE CŨ CỦA NHÓM) ---
+
+// 1. Bổ sung cột parent_id cho bảng categories để làm danh mục đa cấp (TX04)
+$check_parent = $conn->query("SHOW COLUMNS FROM categories LIKE 'parent_id'");
+if ($check_parent && $check_parent->num_rows == 0) {
+    $conn->query("ALTER TABLE categories ADD parent_id INT NOT NULL DEFAULT 0");
+}
+
+// 2. Khởi tạo thêm kết nối $pdo (chuẩn TX04/TX05) dùng chung CSDL web_mohinh
+try {
+    $pdo = new PDO("mysql:host=localhost;dbname=web_mohinh;charset=utf8mb4", "root", "");
+    $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+    $pdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
+    $pdo->setAttribute(PDO::ATTR_EMULATE_PREPARES, false);
+} catch (PDOException $e) {
+    die("Lỗi kết nối PDO: " . $e->getMessage());
+}
+
+// 3. Các hàm bảo mật chống XSS & CSRF từ TX05
+if (!function_exists('e')) {
+    function e(string $val): string {
+        return htmlspecialchars($val, ENT_QUOTES, 'UTF-8');
+    }
+}
+if (!function_exists('getCsrfToken')) {
+    function getCsrfToken(): string {
+        if (session_status() === PHP_SESSION_NONE) session_start();
+        if (empty($_SESSION['csrf_token'])) {
+            $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+        }
+        return $_SESSION['csrf_token'];
+    }
+}
+if (!function_exists('verifyCsrfToken')) {
+    function verifyCsrfToken(?string $token): bool {
+        if (session_status() === PHP_SESSION_NONE) session_start();
+        return isset($_SESSION['csrf_token']) && is_string($token) && hash_equals($_SESSION['csrf_token'], $token);
+    }
 }
 
 ?>

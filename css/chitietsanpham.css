@@ -19,6 +19,7 @@
 }
 
 .detail-glass-box {
+    position: relative;
     display: grid;
     grid-template-columns: 1fr 1.15fr;
     gap: 40px;
@@ -31,18 +32,155 @@
     box-shadow: 0 25px 50px rgba(0, 0, 0, 0.5);
 }
 
+/* Cột thông tin bên phải: tự động mờ dịu đi khi ảnh mở rộng đè qua để không bị rối chữ */
+.detail-info {
+    transition: opacity 0.4s ease, filter 0.4s ease;
+}
+
+.detail-glass-box:has(.detail-img-box:hover) .detail-info {
+    opacity: 0.22;
+    filter: blur(3px);
+}
+
+/* KHUNG ẢNH LIỀN MẠCH: Tự động nở rộng sang phải khi rê chuột vào */
 .detail-img-box {
+    position: relative;
     border-radius: 18px;
     overflow: hidden;
     border: 1px solid rgba(0, 210, 255, 0.3);
-    background: rgba(0, 0, 0, 0.4);
+    background: rgba(10, 15, 28, 0.92);
     height: 430px;
+    width: 100%;
+    cursor: zoom-in;
+    z-index: 20;
+    transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+                box-shadow 0.45s ease,
+                border-color 0.35s ease,
+                transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .detail-img-box img {
     width: 100%;
     height: 100%;
     object-fit: cover;
+    transition: all 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* KHI RÊ CHUỘT VÀO: Khung tự nở rộng 155% sang phải, hiển thị trọn vẹn bức ảnh */
+.detail-img-box:hover {
+    width: 155%;
+    border-color: #00d2ff;
+    box-shadow: 0 25px 60px rgba(0, 0, 0, 0.85), 0 0 30px rgba(0, 210, 255, 0.5);
+    transform: translateY(-4px);
+}
+
+.detail-img-box:hover img {
+    object-fit: contain;
+}
+
+/* Dòng gợi ý nhỏ tinh tế ở góc dưới ảnh khi rê chuột */
+.detail-img-box::after {
+    content: "🔍 Bấm vào ảnh để phóng to";
+    position: absolute;
+    bottom: 12px;
+    right: 14px;
+    background: rgba(10, 15, 28, 0.85);
+    color: #00d2ff;
+    border: 1px solid rgba(0, 210, 255, 0.4);
+    padding: 5px 12px;
+    border-radius: 20px;
+    font-size: 12px;
+    opacity: 0;
+    transform: translateY(6px);
+    transition: opacity 0.3s ease, transform 0.3s ease;
+    pointer-events: none;
+}
+
+.detail-img-box:hover::after {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+/* LỚP 3: Chỉ khi BẤM CHUỘT (click) mới xổ ra chính giữa + làm tối nền */
+.layer3-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(5, 10, 20, 0.85);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    z-index: 9998;
+    opacity: 0;
+    visibility: hidden;
+    cursor: zoom-out;
+    transition: opacity 0.35s ease, visibility 0.35s ease;
+}
+
+.layer3-backdrop.active {
+    opacity: 1;
+    visibility: visible;
+}
+
+.layer3-modal {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -46%) scale(0.9);
+    width: 1050px;
+    height: 680px;
+    max-width: 92vw;
+    max-height: 88vh;
+    padding: 16px;
+    background: rgba(15, 23, 42, 0.98);
+    border: 2px solid #00d2ff;
+    border-radius: 20px;
+    box-shadow: 0 30px 90px rgba(0, 0, 0, 0.95), 0 0 45px rgba(0, 210, 255, 0.55);
+    z-index: 9999;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.35s cubic-bezier(0.16, 1, 0.3, 1),
+                transform 0.35s cubic-bezier(0.16, 1, 0.3, 1),
+                visibility 0.35s ease;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.layer3-modal.active {
+    opacity: 1;
+    visibility: visible;
+    transform: translate(-50%, -50%) scale(1);
+}
+
+.layer3-modal img {
+    width: 100%;
+    height: calc(100% - 34px);
+    object-fit: contain;
+    background: rgba(0, 0, 0, 0.45);
+    border-radius: 12px;
+}
+
+.layer3-title {
+    margin-top: 8px;
+    font-family: 'Orbitron', sans-serif;
+    font-size: 13px;
+    color: #00d2ff;
+    letter-spacing: 0.5px;
+}
+
+.layer3-close {
+    position: absolute;
+    top: -14px;
+    right: -14px;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: #e63946;
+    color: #fff;
+    border: 2px solid #fff;
+    font-weight: bold;
+    cursor: pointer;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
 }
 
 .detail-info h1 {
@@ -165,5 +303,8 @@
     }
     .detail-img-box {
         height: 300px;
+    }
+    .detail-img-box:hover {
+        width: 100%;
     }
 }
