@@ -1,13 +1,19 @@
 <?php
-session_start();
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
 
-// CHẶN TRUY CẬP TRÁI PHÉP: Chỉ Admin mới được truy cập
-if (!isset($_SESSION['username']) || !isset($_SESSION['role']) || $_SESSION['role'] !== 'admin') {
-    header("Location: trangchu.php");
+if (!isset($_SESSION['username'])) {
+    header("Location: login.php");
     exit();
 }
 
-require_once 'database.php';
+require_once 'permission.php';
+$adminPermissions = ['product.manage', 'category.manage', 'order.manage', 'user.manage', 'permission.manage'];
+if (!hasAnyPermission($adminPermissions)) {
+    http_response_code(403);
+    exit('Tài khoản chưa được cấp quyền truy cập trang quản trị.');
+}
 
 $alert = "";
 $edit_product = null;
@@ -15,6 +21,7 @@ $edit_product = null;
 // --- 1. CRUD SẢN PHẨM (THÊM, SỬA, XÓA) ---
 // Lấy thông tin sản phẩm nếu đang bấm nút "Sửa"
 if (isset($_GET['edit_id'])) {
+    requirePermission('product.manage');
     $eid = (int)$_GET['edit_id'];
     $res = $conn->query("SELECT * FROM products WHERE id = $eid");
     $edit_product = $res->fetch_assoc();
@@ -22,6 +29,7 @@ if (isset($_GET['edit_id'])) {
 
 // Xử lý Lưu (Thêm mới hoặc Cập nhật)
 if (isset($_POST['btn_save_product'])) {
+    requirePermission('product.manage');
     $prod_id = (int)$_POST['prod_id'];
     $name = trim($_POST['name']);
     $grade = $_POST['grade'];
@@ -60,6 +68,7 @@ if (isset($_POST['btn_save_product'])) {
 
 // DELETE (Xóa sản phẩm)
 if (isset($_GET['delete_id'])) {
+    requirePermission('product.manage');
     $del_id = (int)$_GET['delete_id'];
     $conn->query("DELETE FROM products WHERE id = $del_id");
     header("Location: admin.php");
@@ -68,6 +77,7 @@ if (isset($_GET['delete_id'])) {
 
 // --- 2. QUẢN LÝ DANH MỤC / MENU ---
 if (isset($_POST['btn_add_cat'])) {
+    requirePermission('category.manage');
     $code = strtoupper(trim($_POST['cat_code']));
     $cname = trim($_POST['cat_name']);
     $stmt = $conn->prepare("INSERT INTO categories (code, name) VALUES (?, ?)");
@@ -79,6 +89,7 @@ if (isset($_POST['btn_add_cat'])) {
 }
 
 if (isset($_GET['del_cat'])) {
+    requirePermission('category.manage');
     $cid = (int)$_GET['del_cat'];
     $conn->query("DELETE FROM categories WHERE id = $cid");
     header("Location: admin.php");
@@ -88,16 +99,25 @@ if (isset($_GET['del_cat'])) {
 // --- 3. QUẢN LÝ NGƯỜI DÙNG & PHÂN QUYỀN  ---
 $edit_user = null;
 if (isset($_GET['edit_user_id'])) {
+    requirePermission('user.manage');
     $euid = (int)$_GET['edit_user_id'];
     $stmtU = $conn->prepare("SELECT id, username, email, role FROM users WHERE id = ?");
     $stmtU->bind_param("i", $euid);
     $stmtU->execute();
     $edit_user = $stmtU->get_result()->fetch_assoc();
     $stmtU->close();
+    if ($edit_user
+        && ($_SESSION['role'] ?? '') !== 'admin'
+        && $edit_user['role'] !== 'user'
+        && (int)$edit_user['id'] !== (int)($_SESSION['user_id'] ?? 0)) {
+        http_response_code(403);
+        exit('Chỉ Admin được sửa tài khoản nhân viên hoặc quản trị viên.');
+    }
 }
 
 // 3.1. Thêm mới hoặc Cập nhật tài khoản người dùng
 if (isset($_POST['btn_save_user'])) {
+    requirePermission('user.manage');
     $uid = (int)($_POST['user_id'] ?? 0);
     $uname = trim($_POST['username'] ?? '');
     $uemail = trim($_POST['email'] ?? '');
@@ -109,46 +129,64 @@ if (isset($_POST['btn_save_user'])) {
         $alert = "Lỗi: Tên đăng nhập không được trống và Email phải đúng định dạng!";
     } elseif (!in_array($urole, ['user', 'staff', 'admin'], true)) {
         $alert = "Lỗi: Vai trò không hợp lệ!";
+    } elseif (($_SESSION['role'] ?? '') !== 'admin'
+        && $urole !== 'user'
+        && !($uid > 0 && $uid === (int)($_SESSION['user_id'] ?? 0) && $urole === ($_SESSION['role'] ?? ''))) {
+        $alert = "Lỗi: Chỉ Admin được thay đổi vai trò nhân viên hoặc quản trị viên!";
     } else {
         if ($uid > 0) {
-            // CẬP NHẬT TÀI KHOẢN (UPDATE)
-            // Chặn Admin tự đổi vai trò tài khoản đang đăng nhập (Quy định TX05)
-            if (isset($_SESSION['user_id']) && $uid === (int)$_SESSION['user_id']) {
-                $urole = 'admin';
-            }
+            $stmtTarget = $conn->prepare("SELECT role FROM users WHERE id = ?");
+            $stmtTarget->bind_param("i", $uid);
+            $stmtTarget->execute();
+            $targetUser = $stmtTarget->get_result()->fetch_assoc();
+            $targetRole = $targetUser['role'] ?? null;
+            $stmtTarget->close();
 
-            // Kiểm tra trùng username/email với tài khoản KHÁC
-            $stmtDup = $conn->prepare("SELECT id FROM users WHERE (username = ? OR email = ?) AND id <> ?");
-            $stmtDup->bind_param("ssi", $uname, $uemail, $uid);
-            $stmtDup->execute();
-            if ($stmtDup->get_result()->fetch_assoc()) {
-                $alert = "Lỗi: Tên đăng nhập hoặc Email đã thuộc về tài khoản khác!";
+            if ($targetRole === null) {
+                $alert = "Lỗi: Không tìm thấy tài khoản cần cập nhật!";
+            } elseif (($_SESSION['role'] ?? '') !== 'admin'
+                && $targetRole !== 'user'
+                && $uid !== (int)($_SESSION['user_id'] ?? 0)) {
+                $alert = "Lỗi: Chỉ Admin được sửa tài khoản nhân viên hoặc quản trị viên!";
             } else {
-                if ($upass !== '' || $uconfirm !== '') {
-                    if (strlen($upass) < 6) {
-                        $alert = "Lỗi: Mật khẩu mới phải có tối thiểu 6 ký tự!";
-                    } elseif ($upass !== $uconfirm) {
-                        $alert = "Lỗi: Mật khẩu nhập lại không khớp!";
+                // Không cho người dùng tự đổi vai trò của chính mình.
+                if (isset($_SESSION['user_id']) && $uid === (int)$_SESSION['user_id']) {
+                    $urole = $_SESSION['role'] ?? 'user';
+                }
+
+                // Kiểm tra trùng username/email với tài khoản KHÁC
+                $stmtDup = $conn->prepare("SELECT id FROM users WHERE (username = ? OR email = ?) AND id <> ?");
+                $stmtDup->bind_param("ssi", $uname, $uemail, $uid);
+                $stmtDup->execute();
+                if ($stmtDup->get_result()->fetch_assoc()) {
+                    $alert = "Lỗi: Tên đăng nhập hoặc Email đã thuộc về tài khoản khác!";
+                } else {
+                    if ($upass !== '' || $uconfirm !== '') {
+                        if (strlen($upass) < 6) {
+                            $alert = "Lỗi: Mật khẩu mới phải có tối thiểu 6 ký tự!";
+                        } elseif ($upass !== $uconfirm) {
+                            $alert = "Lỗi: Mật khẩu nhập lại không khớp!";
+                        } else {
+                            $hash = password_hash($upass, PASSWORD_DEFAULT);
+                            $stmtUpd = $conn->prepare("UPDATE users SET username=?, email=?, role=?, password=? WHERE id=?");
+                            $stmtUpd->bind_param("ssssi", $uname, $uemail, $urole, $hash, $uid);
+                            $stmtUpd->execute();
+                            $stmtUpd->close();
+                            $alert = "Đã cập nhật thông tin và mật khẩu mới cho '$uname'!";
+                            $edit_user = null;
+                        }
                     } else {
-                        $hash = password_hash($upass, PASSWORD_DEFAULT);
-                        $stmtUpd = $conn->prepare("UPDATE users SET username=?, email=?, role=?, password=? WHERE id=?");
-                        $stmtUpd->bind_param("ssssi", $uname, $uemail, $urole, $hash, $uid);
+                        // Để trống mật khẩu thì giữ nguyên mật khẩu hiện tại.
+                        $stmtUpd = $conn->prepare("UPDATE users SET username=?, email=?, role=? WHERE id=?");
+                        $stmtUpd->bind_param("sssi", $uname, $uemail, $urole, $uid);
                         $stmtUpd->execute();
                         $stmtUpd->close();
-                        $alert = "Đã cập nhật thông tin và mật khẩu mới cho '$uname'!";
+                        $alert = "Đã cập nhật thông tin tài khoản '$uname'!";
                         $edit_user = null;
                     }
-                } else {
-                    // Để trống mật khẩu -> giữ nguyên mật khẩu cũ (Quy định TX05)
-                    $stmtUpd = $conn->prepare("UPDATE users SET username=?, email=?, role=? WHERE id=?");
-                    $stmtUpd->bind_param("sssi", $uname, $uemail, $urole, $uid);
-                    $stmtUpd->execute();
-                    $stmtUpd->close();
-                    $alert = "Đã cập nhật thông tin tài khoản '$uname'!";
-                    $edit_user = null;
                 }
+                $stmtDup->close();
             }
-            $stmtDup->close();
         } else {
             // ĐĂNG KÝ TÀI KHOẢN MỚI (INSERT)
             if (strlen($upass) < 6) {
@@ -177,22 +215,50 @@ if (isset($_POST['btn_save_user'])) {
 
 // 3.2. Đổi nhanh quyền trực tiếp trên bảng 
 if (isset($_POST['btn_change_role'])) {
-    $uid = (int)$_POST['user_id'];
-    $new_role = $_POST['role'];
-    if (isset($_SESSION['user_id']) && $uid === (int)$_SESSION['user_id']) {
+    requirePermission('user.manage');
+    $uid = (int)($_POST['user_id'] ?? 0);
+    $new_role = $_POST['role'] ?? '';
+    if ($uid <= 0 || !in_array($new_role, ['user', 'staff', 'admin'], true)) {
+        $alert = "Lỗi: Tài khoản hoặc vai trò không hợp lệ!";
+    } elseif (($_SESSION['role'] ?? '') !== 'admin' && $new_role !== 'user') {
+        $alert = "Lỗi: Chỉ Admin được cấp vai trò nhân viên hoặc quản trị viên!";
+    } elseif (isset($_SESSION['user_id']) && $uid === (int)$_SESSION['user_id']) {
         $alert = "Không thể tự thay đổi quyền của chính mình!";
     } else {
-        $stmt = $conn->prepare("UPDATE users SET role = ? WHERE id = ?");
-        $stmt->bind_param("si", $new_role, $uid);
-        $stmt->execute();
-        $stmt->close();
-        $alert = "Đã cập nhật quyền cho người dùng #$uid!";
+        $stmtTarget = $conn->prepare("SELECT role FROM users WHERE id = ?");
+        $stmtTarget->bind_param("i", $uid);
+        $stmtTarget->execute();
+        $targetUser = $stmtTarget->get_result()->fetch_assoc();
+        $targetRole = $targetUser['role'] ?? null;
+        $stmtTarget->close();
+
+        if ($targetRole === null) {
+            $alert = "Lỗi: Không tìm thấy tài khoản!";
+        } elseif (($_SESSION['role'] ?? '') !== 'admin' && $targetRole !== 'user') {
+            $alert = "Lỗi: Chỉ Admin được thay đổi tài khoản nhân viên hoặc quản trị viên!";
+        } else {
+            $stmt = $conn->prepare("UPDATE users SET role = ? WHERE id = ?");
+            $stmt->bind_param("si", $new_role, $uid);
+            $stmt->execute();
+            $stmt->close();
+            $alert = "Đã cập nhật quyền cho người dùng #$uid!";
+        }
     }
 }
 
 if (isset($_GET['del_user'])) {
+    requirePermission('user.manage');
     $uid = (int)$_GET['del_user'];
-    if (!isset($_SESSION['user_id']) || $uid !== (int)$_SESSION['user_id']) {
+    $stmtTarget = $conn->prepare("SELECT role FROM users WHERE id = ?");
+    $stmtTarget->bind_param("i", $uid);
+    $stmtTarget->execute();
+    $targetUser = $stmtTarget->get_result()->fetch_assoc();
+    $targetRole = $targetUser['role'] ?? null;
+    $stmtTarget->close();
+
+    if ($uid > 0
+        && (!isset($_SESSION['user_id']) || $uid !== (int)$_SESSION['user_id'])
+        && (($_SESSION['role'] ?? '') === 'admin' || $targetRole === 'user')) {
         $stmtDel = $conn->prepare("DELETE FROM users WHERE id = ?");
         $stmtDel->bind_param("i", $uid);
         $stmtDel->execute();
@@ -205,6 +271,7 @@ if (isset($_GET['del_user'])) {
 
 // --- 4. CẬP NHẬT TRẠNG THÁI ĐƠN HÀNG ---
 if (isset($_POST['btn_update_status'])) {
+    requirePermission('order.manage');
     $order_id = (int)($_POST['order_id'] ?? 0);
     $statusInput = $_POST['status'] ?? '';
     $status = is_string($statusInput) ? trim($statusInput) : '';
@@ -239,7 +306,7 @@ if (isset($_POST['btn_update_status'])) {
     <title>Xưởng Quản Trị (Admin) - GUNPLA HUB</title>
     <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="css/trangchu.css?v=3">
-    <link rel="stylesheet" href="css/admin.css?v=2">
+    <link rel="stylesheet" href="css/admin.css?v=5">
 </head>
 <body>
 
@@ -252,7 +319,12 @@ if (isset($_POST['btn_update_status'])) {
                 <h1>Xưởng quản trị</h1>
                 <p>Quản lý sản phẩm, tài khoản, danh mục và đơn hàng.</p>
             </div>
-            <a href="trangchu.php" class="admin-home-link">← Về cửa hàng</a>
+            <div class="admin-heading-actions">
+                <?php if (($_SESSION['role'] ?? '') === 'admin'): ?>
+                    <a href="permission_manage.php" class="admin-home-link">Quản lý phân quyền</a>
+                <?php endif; ?>
+                <a href="trangchu.php" class="admin-home-link">← Về cửa hàng</a>
+            </div>
         </div>
 
         <?php if ($alert): ?>
@@ -260,6 +332,7 @@ if (isset($_POST['btn_update_status'])) {
         <?php endif; ?>
 
         <!-- KHU VỰC 1: CRUD SẢN PHẨM -->
+        <?php if (hasPermission('product.manage')): ?>
         <div class="admin-grid">
             <div class="glass-panel">
                 <h3><?php echo $edit_product ? '✏️ SỬA MÔ HÌNH #' . $edit_product['id'] : '+ THÊM MÔ HÌNH MỚI'; ?></h3>
@@ -332,7 +405,10 @@ if (isset($_POST['btn_update_status'])) {
                 </table>
             </div>
         </div>
+        <?php endif; ?>
+
         <!-- KHU VỰC QUẢN LÝ TÀI KHOẢN NGƯỜI DÙNG (ÁP DỤNG TX05) -->
+        <?php if (hasPermission('user.manage')): ?>
 <div class="admin-grid" style="margin-top: 25px;">
     <div class="glass-panel">
         <h3><?php echo $edit_user ? '✏️ CẬP NHẬT TÀI KHOẢN #' . $edit_user['id'] : '+ ĐĂNG KÝ TÀI KHOẢN MỚI'; ?></h3>
@@ -348,11 +424,15 @@ if (isset($_POST['btn_update_status'])) {
             <?php $isSelf = ($edit_user && isset($_SESSION['user_id']) && (int)$edit_user['id'] === (int)$_SESSION['user_id']); ?>
             <select name="role" class="form-control" <?php echo $isSelf ? 'disabled' : ''; ?>>
                 <option value="user" <?php echo ($edit_user && $edit_user['role'] === 'user') ? 'selected' : ''; ?>>Khách hàng (User)</option>
-                <option value="staff" <?php echo ($edit_user && $edit_user['role'] === 'staff') ? 'selected' : ''; ?>>Nhân viên (Staff)</option>
-                <option value="admin" <?php echo ($edit_user && $edit_user['role'] === 'admin') ? 'selected' : ''; ?>>Quản trị viên (Admin)</option>
+                <?php if (($_SESSION['role'] ?? '') === 'admin' || ($isSelf && $edit_user['role'] === 'staff')): ?>
+                    <option value="staff" <?php echo ($edit_user && $edit_user['role'] === 'staff') ? 'selected' : ''; ?>>Nhân viên (Staff)</option>
+                <?php endif; ?>
+                <?php if (($_SESSION['role'] ?? '') === 'admin'): ?>
+                    <option value="admin" <?php echo ($edit_user && $edit_user['role'] === 'admin') ? 'selected' : ''; ?>>Quản trị viên (Admin)</option>
+                <?php endif; ?>
             </select>
             <?php if ($isSelf): ?>
-                <input type="hidden" name="role" value="admin">
+                <input type="hidden" name="role" value="<?php echo htmlspecialchars($_SESSION['role'] ?? 'user'); ?>">
             <?php endif; ?>
 
             <input type="password" name="password" class="form-control"
@@ -396,9 +476,25 @@ if (isset($_POST['btn_update_status'])) {
                     <td><?php echo htmlspecialchars($u['email']); ?></td>
                     <td><?php echo htmlspecialchars($u['role']); ?></td>
                     <td>
-                        <a href="admin.php?edit_user_id=<?php echo (int)$u['id']; ?>">Sửa</a>
-                        <?php if (!isset($_SESSION['user_id']) || (int)$u['id'] !== (int)$_SESSION['user_id']): ?>
-                            | <a href="admin.php?del_user=<?php echo (int)$u['id']; ?>" onclick="return confirm('Xóa tài khoản này?');">Xóa</a>
+                        <?php if (($_SESSION['role'] ?? '') === 'admin'
+                            || $u['role'] === 'user'
+                            || (int)$u['id'] === (int)($_SESSION['user_id'] ?? 0)): ?>
+                            <div class="user-actions">
+                                <?php if (($_SESSION['role'] ?? '') === 'admin'): ?>
+                                    <a href="permission_manage.php?user_id=<?php echo (int)$u['id']; ?>"
+                                       class="btn-permission-edit">Sửa</a>
+                                <?php endif; ?>
+                                <a href="admin.php?edit_user_id=<?php echo (int)$u['id']; ?>"
+                                   class="btn-user-profile"><?php echo ($_SESSION['role'] ?? '') === 'admin' ? 'Hồ sơ' : 'Sửa'; ?></a>
+                            <?php if ((!isset($_SESSION['user_id']) || (int)$u['id'] !== (int)$_SESSION['user_id'])
+                                && (($_SESSION['role'] ?? '') === 'admin' || $u['role'] === 'user')): ?>
+                                    <a href="admin.php?del_user=<?php echo (int)$u['id']; ?>"
+                                       class="btn-user-delete"
+                                       onclick="return confirm('Xóa tài khoản này?');">Xóa</a>
+                            <?php endif; ?>
+                            </div>
+                        <?php else: ?>
+                            <span class="delete-order-muted">Bảo vệ</span>
                         <?php endif; ?>
                     </td>
                 </tr>
@@ -407,10 +503,13 @@ if (isset($_POST['btn_update_status'])) {
         </table>
     </div>
 </div>
+        <?php endif; ?>
 
-        <!-- KHU VỰC 2: QUẢN LÝ MENU (DANH MỤC) & QUẢN LÝ NGƯỜI DÙNG -->
+        <!-- KHU VỰC 2: QUẢN LÝ DANH MỤC VÀ ĐƠN HÀNG -->
+        <?php if (hasAnyPermission(['category.manage', 'order.manage'])): ?>
         <div class="admin-two-cols">
             <!-- Quản lý Menu / Danh mục -->
+            <?php if (hasPermission('category.manage')): ?>
             <div class="glass-panel table-responsive">
                 <h3>QUẢN LÝ MENU / PHÂN CẤP</h3>
                 <form action="admin.php" method="POST" style="display: flex; gap: 8px; margin-bottom: 16px;">
@@ -451,7 +550,9 @@ if (isset($_POST['btn_update_status'])) {
                     </tbody>
                 </table>
             </div>
+            <?php endif; ?>
 
+            <?php if (hasPermission('order.manage')): ?>
             <div class="glass-panel table-responsive">
                 <h3>QUẢN LÝ ĐƠN HÀNG</h3>
                 <p class="order-delete-note">Đơn đã hủy sẽ tự động xóa sau 48 giờ.</p>
@@ -521,12 +622,14 @@ if (isset($_POST['btn_update_status'])) {
                             endwhile;
                         else:
                         ?>
-                            <tr><td colspan="5" class="empty-table">Chưa có đơn hàng nào.</td></tr>
+                            <tr><td colspan="6" class="empty-table">Chưa có đơn hàng nào.</td></tr>
                         <?php endif; ?>
                     </tbody>
                 </table>
             </div>
+            <?php endif; ?>
         </div>
+        <?php endif; ?>
     </main>
 
     <?php include 'components/footer.html'; ?>

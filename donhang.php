@@ -1,11 +1,12 @@
 <?php
-session_start();
-require_once 'database.php';
+require_once 'permission.php';
 
 if (!isset($_SESSION['username'])) {
     header("Location: login.php");
     exit();
 }
+
+requirePermission('order.view');
 
 $username = $_SESSION['username'];
 ?>

@@ -53,6 +53,157 @@
     border-color: #00d2ff;
 }
 
+.admin-heading-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.permission-panel {
+    max-width: 1000px;
+}
+
+.role-picker {
+    display: grid;
+    grid-template-columns: minmax(180px, 260px) minmax(220px, 1fr);
+    align-items: center;
+    gap: 16px;
+    max-width: 620px;
+    margin-bottom: 22px;
+}
+
+.role-picker label {
+    color: rgba(255, 255, 255, 0.75);
+    font-size: 13px;
+}
+
+.role-picker .form-control {
+    margin: 0;
+}
+
+.permission-target-pickers {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 18px;
+    max-width: 860px;
+    margin-bottom: 22px;
+}
+
+.permission-target-pickers .role-picker,
+.permission-target-pickers .account-picker {
+    grid-template-columns: 1fr;
+    gap: 8px;
+    max-width: none;
+    margin: 0;
+}
+
+.account-picker label {
+    color: rgba(255, 255, 255, 0.75);
+    font-size: 13px;
+}
+
+.account-picker .form-control {
+    margin: 0;
+}
+
+.permission-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 12px;
+    margin-bottom: 22px;
+}
+
+.permission-card {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 16px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.04);
+    cursor: pointer;
+    transition: 0.2s;
+}
+
+.permission-card:has(input:checked) {
+    border-color: rgba(0, 210, 255, 0.6);
+    background: rgba(0, 210, 255, 0.08);
+}
+
+.permission-card input {
+    margin-top: 4px;
+    accent-color: #00d2ff;
+}
+
+.permission-card span {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.permission-card strong {
+    color: #fff;
+    font-size: 13px;
+}
+
+.permission-card small {
+    color: rgba(255, 255, 255, 0.58);
+    font-size: 11px;
+}
+
+.permission-card code {
+    color: #00d2ff;
+    font-size: 10px;
+}
+
+.permission-save-btn {
+    width: auto;
+    min-width: 180px;
+}
+
+.user-permission-summary {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    margin-bottom: 12px;
+}
+
+.user-permission-summary strong {
+    color: #fff;
+    font-size: 16px;
+}
+
+.user-permission-summary > span {
+    color: rgba(255, 255, 255, 0.62);
+    font-size: 12px;
+}
+
+.user-role-chip {
+    padding: 5px 9px;
+    border: 1px solid rgba(0, 210, 255, 0.35);
+    border-radius: 999px;
+    background: rgba(0, 210, 255, 0.1);
+    color: #67e8f9 !important;
+}
+
+.permission-mode-note {
+    margin: 0 0 18px;
+    color: rgba(255, 255, 255, 0.58);
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+.admin-permission-notice {
+    padding: 16px;
+    border: 1px solid rgba(52, 211, 153, 0.35);
+    border-radius: 12px;
+    background: rgba(52, 211, 153, 0.08);
+    color: #a7f3d0;
+    font-size: 13px;
+    line-height: 1.6;
+}
+
 .admin-grid {
     display: grid;
     grid-template-columns: minmax(290px, 360px) minmax(0, 1fr);
@@ -124,6 +275,66 @@
 
 .admin-table tbody tr:hover {
     background: rgba(255, 255, 255, 0.035);
+}
+
+.user-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.user-actions a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 30px;
+    padding: 5px 10px;
+    border: 1px solid transparent;
+    border-radius: 7px;
+    color: #fff;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background 0.2s, border-color 0.2s, transform 0.2s;
+}
+
+.user-actions a:hover {
+    transform: translateY(-1px);
+}
+
+.user-actions a:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 2px;
+}
+
+.user-actions .btn-permission-edit {
+    border-color: #a78bfa;
+    background: #5b21b6;
+}
+
+.user-actions .btn-permission-edit:hover {
+    background: #7c3aed;
+}
+
+.user-actions .btn-user-profile {
+    border-color: #38bdf8;
+    background: #075985;
+}
+
+.user-actions .btn-user-profile:hover {
+    background: #0369a1;
+}
+
+.user-actions .btn-user-delete {
+    border-color: #fb7185;
+    background: #9f1239;
+}
+
+.user-actions .btn-user-delete:hover {
+    background: #be123c;
 }
 
 .admin-table td {
@@ -313,6 +524,15 @@
         align-items: flex-start;
         flex-direction: column;
         padding: 20px;
+    }
+
+    .admin-heading-actions {
+        flex-wrap: wrap;
+    }
+
+    .role-picker {
+        grid-template-columns: 1fr;
+        gap: 8px;
     }
 
     .admin-grid,
