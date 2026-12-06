@@ -9,6 +9,7 @@ if (!isset($_SESSION['username'])) {
 }
 
 require_once 'permission.php';
+$csrfToken = getCsrfToken();
 $adminPermissions = ['product.manage', 'category.manage', 'order.manage', 'user.manage', 'permission.manage'];
 if (!hasAnyPermission($adminPermissions)) {
     http_response_code(403);
@@ -118,6 +119,12 @@ if (isset($_GET['edit_user_id'])) {
 // 3.1. Thêm mới hoặc Cập nhật tài khoản người dùng
 if (isset($_POST['btn_save_user'])) {
     requirePermission('user.manage');
+    $csrfTokenInput = $_POST['csrf_token'] ?? null;
+    if (!is_string($csrfTokenInput) || !verifyCsrfToken($csrfTokenInput)) {
+        http_response_code(403);
+        exit('Yêu cầu không hợp lệ. Vui lòng tải lại trang.');
+    }
+
     $uid = (int)($_POST['user_id'] ?? 0);
     $uname = trim($_POST['username'] ?? '');
     $uemail = trim($_POST['email'] ?? '');
@@ -149,10 +156,7 @@ if (isset($_POST['btn_save_user'])) {
                 && $uid !== (int)($_SESSION['user_id'] ?? 0)) {
                 $alert = "Lỗi: Chỉ Admin được sửa tài khoản nhân viên hoặc quản trị viên!";
             } else {
-                // Không cho người dùng tự đổi vai trò của chính mình.
-                if (isset($_SESSION['user_id']) && $uid === (int)$_SESSION['user_id']) {
-                    $urole = $_SESSION['role'] ?? 'user';
-                }
+                $urole = $targetRole;
 
                 // Kiểm tra trùng username/email với tài khoản KHÁC
                 $stmtDup = $conn->prepare("SELECT id FROM users WHERE (username = ? OR email = ?) AND id <> ?");
@@ -216,12 +220,19 @@ if (isset($_POST['btn_save_user'])) {
 // 3.2. Đổi nhanh quyền trực tiếp trên bảng 
 if (isset($_POST['btn_change_role'])) {
     requirePermission('user.manage');
-    $uid = (int)($_POST['user_id'] ?? 0);
-    $new_role = $_POST['role'] ?? '';
-    if ($uid <= 0 || !in_array($new_role, ['user', 'staff', 'admin'], true)) {
+    $csrfTokenInput = $_POST['csrf_token'] ?? null;
+    if (!is_string($csrfTokenInput) || !verifyCsrfToken($csrfTokenInput)) {
+        http_response_code(403);
+        exit('Yêu cầu không hợp lệ. Vui lòng tải lại trang.');
+    }
+
+    $userIdInput = $_POST['user_id'] ?? null;
+    $uid = filter_var($userIdInput, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+    $new_role = $_POST['role'] ?? null;
+    if ($uid === false || !is_string($new_role) || !in_array($new_role, ['user', 'staff', 'admin'], true)) {
         $alert = "Lỗi: Tài khoản hoặc vai trò không hợp lệ!";
-    } elseif (($_SESSION['role'] ?? '') !== 'admin' && $new_role !== 'user') {
-        $alert = "Lỗi: Chỉ Admin được cấp vai trò nhân viên hoặc quản trị viên!";
+    } elseif (($_SESSION['role'] ?? '') !== 'admin') {
+        $alert = "Lỗi: Chỉ Admin được thay đổi vai trò tài khoản!";
     } elseif (isset($_SESSION['user_id']) && $uid === (int)$_SESSION['user_id']) {
         $alert = "Không thể tự thay đổi quyền của chính mình!";
     } else {
@@ -234,14 +245,52 @@ if (isset($_POST['btn_change_role'])) {
 
         if ($targetRole === null) {
             $alert = "Lỗi: Không tìm thấy tài khoản!";
-        } elseif (($_SESSION['role'] ?? '') !== 'admin' && $targetRole !== 'user') {
-            $alert = "Lỗi: Chỉ Admin được thay đổi tài khoản nhân viên hoặc quản trị viên!";
+        } elseif ($targetRole === $new_role) {
+            $alert = "Vai trò của tài khoản #$uid không thay đổi.";
         } else {
-            $stmt = $conn->prepare("UPDATE users SET role = ? WHERE id = ?");
-            $stmt->bind_param("si", $new_role, $uid);
-            $stmt->execute();
-            $stmt->close();
-            $alert = "Đã cập nhật quyền cho người dùng #$uid!";
+            $transactionStarted = false;
+            $roleChangeError = null;
+            try {
+                if (!$conn->begin_transaction()) {
+                    $roleChangeError = $conn->error;
+                } else {
+                    $transactionStarted = true;
+                    $stmt = $conn->prepare("UPDATE users SET role = ? WHERE id = ?");
+                    $stmt->bind_param("si", $new_role, $uid);
+                    if (!$stmt->execute()) {
+                        $roleChangeError = $stmt->error;
+                    }
+                    $stmt->close();
+
+                    if ($roleChangeError === null) {
+                        $deleteOverridesStmt = $conn->prepare("DELETE FROM user_permissions WHERE user_id = ?");
+                        $deleteOverridesStmt->bind_param("i", $uid);
+                        if (!$deleteOverridesStmt->execute()) {
+                            $roleChangeError = $deleteOverridesStmt->error;
+                        }
+                        $deleteOverridesStmt->close();
+                    }
+
+                    if ($roleChangeError === null && !$conn->commit()) {
+                        $roleChangeError = $conn->error;
+                    }
+                }
+
+                if ($roleChangeError === null) {
+                    $transactionStarted = false;
+                    $alert = "Đã đổi vai trò cho người dùng #$uid. Quyền tùy chỉnh riêng đã được đặt lại theo vai trò mới.";
+                }
+            } catch (mysqli_sql_exception $error) {
+                $roleChangeError = $error->getMessage();
+            }
+
+            if ($roleChangeError !== null) {
+                if ($transactionStarted) {
+                    $conn->rollback();
+                }
+                error_log($roleChangeError);
+                $alert = "Lỗi: Không thể cập nhật vai trò tài khoản. Vui lòng thử lại.";
+            }
         }
     }
 }
@@ -306,7 +355,7 @@ if (isset($_POST['btn_update_status'])) {
     <title>Xưởng Quản Trị (Admin) - GUNPLA HUB</title>
     <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="css/trangchu.css?v=3">
-    <link rel="stylesheet" href="css/admin.css?v=5">
+    <link rel="stylesheet" href="css/admin.css?v=6">
 </head>
 <body>
 
@@ -414,6 +463,7 @@ if (isset($_POST['btn_update_status'])) {
         <h3><?php echo $edit_user ? '✏️ CẬP NHẬT TÀI KHOẢN #' . $edit_user['id'] : '+ ĐĂNG KÝ TÀI KHOẢN MỚI'; ?></h3>
         <form action="admin.php" method="POST">
             <input type="hidden" name="user_id" value="<?php echo $edit_user ? (int)$edit_user['id'] : 0; ?>">
+            <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8'); ?>">
 
             <input type="text" name="username" class="form-control" placeholder="Tên đăng nhập (Username)"
                    value="<?php echo $edit_user ? htmlspecialchars($edit_user['username']) : ''; ?>" required>
@@ -421,18 +471,19 @@ if (isset($_POST['btn_update_status'])) {
             <input type="email" name="email" class="form-control" placeholder="Địa chỉ Email"
                    value="<?php echo $edit_user ? htmlspecialchars($edit_user['email']) : ''; ?>" required>
 
-            <?php $isSelf = ($edit_user && isset($_SESSION['user_id']) && (int)$edit_user['id'] === (int)$_SESSION['user_id']); ?>
-            <select name="role" class="form-control" <?php echo $isSelf ? 'disabled' : ''; ?>>
-                <option value="user" <?php echo ($edit_user && $edit_user['role'] === 'user') ? 'selected' : ''; ?>>Khách hàng (User)</option>
-                <?php if (($_SESSION['role'] ?? '') === 'admin' || ($isSelf && $edit_user['role'] === 'staff')): ?>
-                    <option value="staff" <?php echo ($edit_user && $edit_user['role'] === 'staff') ? 'selected' : ''; ?>>Nhân viên (Staff)</option>
-                <?php endif; ?>
-                <?php if (($_SESSION['role'] ?? '') === 'admin'): ?>
-                    <option value="admin" <?php echo ($edit_user && $edit_user['role'] === 'admin') ? 'selected' : ''; ?>>Quản trị viên (Admin)</option>
-                <?php endif; ?>
-            </select>
-            <?php if ($isSelf): ?>
-                <input type="hidden" name="role" value="<?php echo htmlspecialchars($_SESSION['role'] ?? 'user'); ?>">
+            <?php if ($edit_user): ?>
+                <input type="text" class="form-control"
+                       value="Vai trò hiện tại: <?php echo htmlspecialchars($edit_user['role']); ?>"
+                       disabled>
+                <input type="hidden" name="role" value="<?php echo htmlspecialchars($edit_user['role']); ?>">
+            <?php else: ?>
+                <select name="role" class="form-control">
+                    <option value="user">Khách hàng (User)</option>
+                    <?php if (($_SESSION['role'] ?? '') === 'admin'): ?>
+                        <option value="staff">Nhân viên (Staff)</option>
+                        <option value="admin">Quản trị viên (Admin)</option>
+                    <?php endif; ?>
+                </select>
             <?php endif; ?>
 
             <input type="password" name="password" class="form-control"
@@ -474,7 +525,24 @@ if (isset($_POST['btn_update_status'])) {
                     <td>#<?php echo (int)$u['id']; ?></td>
                     <td><strong><?php echo htmlspecialchars($u['username']); ?></strong></td>
                     <td><?php echo htmlspecialchars($u['email']); ?></td>
-                    <td><?php echo htmlspecialchars($u['role']); ?></td>
+                    <td>
+                        <?php if (($_SESSION['role'] ?? '') === 'admin'
+                            && (int)$u['id'] !== (int)($_SESSION['user_id'] ?? 0)): ?>
+                            <form action="admin.php" method="POST" class="inline-role-form"
+                                  onsubmit="return confirm('Đổi vai trò sẽ xóa quyền tùy chỉnh riêng của tài khoản. Tiếp tục?');">
+                                <input type="hidden" name="user_id" value="<?php echo (int)$u['id']; ?>">
+                                <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8'); ?>">
+                                <select name="role" class="form-control" aria-label="Vai trò của <?php echo htmlspecialchars($u['username']); ?>">
+                                    <option value="user" <?php echo $u['role'] === 'user' ? 'selected' : ''; ?>>User</option>
+                                    <option value="staff" <?php echo $u['role'] === 'staff' ? 'selected' : ''; ?>>Staff</option>
+                                    <option value="admin" <?php echo $u['role'] === 'admin' ? 'selected' : ''; ?>>Admin</option>
+                                </select>
+                                <button type="submit" name="btn_change_role" value="1" class="btn-role-save">Lưu</button>
+                            </form>
+                        <?php else: ?>
+                            <?php echo htmlspecialchars($u['role']); ?>
+                        <?php endif; ?>
+                    </td>
                     <td>
                         <?php if (($_SESSION['role'] ?? '') === 'admin'
                             || $u['role'] === 'user'

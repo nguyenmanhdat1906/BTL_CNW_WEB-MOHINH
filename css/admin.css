@@ -337,6 +337,44 @@
     background: #be123c;
 }
 
+.inline-role-form {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 190px;
+}
+
+.inline-role-form .form-control {
+    width: auto;
+    min-width: 90px;
+    padding: 7px 8px;
+    margin: 0;
+    font-size: 12px;
+}
+
+.btn-role-save {
+    min-height: 32px;
+    padding: 6px 10px;
+    border: 1px solid #22d3ee;
+    border-radius: 7px;
+    background: #075985;
+    color: #fff;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s, transform 0.2s;
+}
+
+.btn-role-save:hover {
+    transform: translateY(-1px);
+    background: #0369a1;
+}
+
+.btn-role-save:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 2px;
+}
+
 .admin-table td {
     color: rgba(255, 255, 255, 0.82);
 }
