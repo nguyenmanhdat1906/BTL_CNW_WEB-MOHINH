@@ -1,6 +1,12 @@
 <?php
 header('Content-Type: application/json');
-require_once 'database.php';
+require_once __DIR__ . '/../includes/permission.php';
+
+if (!hasPermission('order.create')) {
+    http_response_code(403);
+    echo json_encode(['status' => 'error', 'message' => 'Bạn cần đăng nhập để đặt hàng.']);
+    exit();
+}
 
 // Đọc dữ liệu JSON gửi từ JavaScript
 $data = json_decode(file_get_contents('php://input'), true);
