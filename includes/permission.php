@@ -1,4 +1,8 @@
 <?php
+// Bộ kiểm tra quyền trung tâm,
+// tự động lấy vai trò mới nhất từ CSDL của người dùng đang đăng nhập và cung cấp 
+// các hàm chặn truy cập trái phép.
+
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }

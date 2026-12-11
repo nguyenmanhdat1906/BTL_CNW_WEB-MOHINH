@@ -16,21 +16,33 @@ if (!hasAnyPermission($adminPermissions)) {
     exit('Tài khoản chưa được cấp quyền truy cập trang quản trị.');
 }
 
+// Lay thong bao tu URL (PRG Pattern)
 $alert = "";
+if (isset($_GET['msg'])) {
+    $alert = (string)$_GET['msg'];
+}
 $edit_product = null;
 
 // --- 1. CRUD SẢN PHẨM (THÊM, SỬA, XÓA) ---
-// Lấy thông tin sản phẩm nếu đang bấm nút "Sửa"
 if (isset($_GET['edit_id'])) {
     requirePermission('product.manage');
     $eid = (int)$_GET['edit_id'];
-    $res = $conn->query("SELECT * FROM products WHERE id = $eid");
-    $edit_product = $res->fetch_assoc();
+    $stmtEdit = $conn->prepare("SELECT * FROM products WHERE id = ?");
+    $stmtEdit->bind_param("i", $eid);
+    $stmtEdit->execute();
+    $edit_product = $stmtEdit->get_result()->fetch_assoc();
+    $stmtEdit->close();
 }
 
 // Xử lý Lưu (Thêm mới hoặc Cập nhật)
 if (isset($_POST['btn_save_product'])) {
     requirePermission('product.manage');
+    $csrfTokenInput = $_POST['csrf_token'] ?? null;
+    if (!is_string($csrfTokenInput) || !verifyCsrfToken($csrfTokenInput)) {
+        http_response_code(403);
+        exit('Yêu cầu không hợp lệ. Vui lòng tải lại trang.');
+    }
+
     $prod_id = (int)$_POST['prod_id'];
     $name = trim($_POST['name']);
     $grade = $_POST['grade'];
@@ -41,7 +53,7 @@ if (isset($_POST['btn_save_product'])) {
     $target_dir = "images/";
     if (!is_dir($target_dir)) mkdir($target_dir, 0777, true);
 
-    if (!empty($_FILES['image']['name'])) {
+    if (!empty($_FILES['image']['name']) && $_FILES['image']['error'] === UPLOAD_ERR_OK) {
         $file_name = time() . "_" . basename($_FILES['image']['name']);
         $target_file = $target_dir . $file_name;
         if (move_uploaded_file($_FILES['image']['tmp_name'], $target_file)) {
@@ -55,7 +67,8 @@ if (isset($_POST['btn_save_product'])) {
         $stmt->bind_param("sssisi", $name, $grade, $series, $price, $image_path, $prod_id);
         $stmt->execute();
         $stmt->close();
-        $alert = "Đã cập nhật mô hình '$name' thành công!";
+        header("Location: admin.php?msg=" . urlencode("Đã cập nhật mô hình '$name' thành công!"));
+        exit();
     } else {
         // CREATE (Thêm mới sản phẩm)
         if (empty($image_path)) $image_path = "images/wallpaperflare.com_wallpaper.jpg";
@@ -63,7 +76,8 @@ if (isset($_POST['btn_save_product'])) {
         $stmt->bind_param("sssis", $name, $grade, $series, $price, $image_path);
         $stmt->execute();
         $stmt->close();
-        $alert = "Đã thêm mô hình '$name' vào kho!";
+        header("Location: admin.php?msg=" . urlencode("Đã thêm mô hình '$name' vào kho!"));
+        exit();
     }
 }
 
@@ -71,20 +85,31 @@ if (isset($_POST['btn_save_product'])) {
 if (isset($_GET['delete_id'])) {
     requirePermission('product.manage');
     $del_id = (int)$_GET['delete_id'];
-    $conn->query("DELETE FROM products WHERE id = $del_id");
-    header("Location: admin.php");
+    $stmtDelProd = $conn->prepare("DELETE FROM products WHERE id = ?");
+    $stmtDelProd->bind_param("i", $del_id);
+    $stmtDelProd->execute();
+    $stmtDelProd->close();
+    header("Location: admin.php?msg=" . urlencode("Đã xóa mô hình khỏi kho!"));
     exit();
 }
 
 // --- 2. QUẢN LÝ DANH MỤC / MENU ---
 if (isset($_POST['btn_add_cat'])) {
     requirePermission('category.manage');
+    $csrfTokenInput = $_POST['csrf_token'] ?? null;
+    if (!is_string($csrfTokenInput) || !verifyCsrfToken($csrfTokenInput)) {
+        http_response_code(403);
+        exit('Yêu cầu không hợp lệ. Vui lòng tải lại trang.');
+    }
+
     $code = strtoupper(trim($_POST['cat_code']));
     $cname = trim($_POST['cat_name']);
     $stmt = $conn->prepare("INSERT INTO categories (code, name) VALUES (?, ?)");
     $stmt->bind_param("ss", $code, $cname);
     if ($stmt->execute()) {
-        $alert = "Đã thêm danh mục '$cname' lên Menu!";
+        $stmt->close();
+        header("Location: admin.php?msg=" . urlencode("Đã thêm danh mục '$cname' lên Menu!"));
+        exit();
     }
     $stmt->close();
 }
@@ -92,8 +117,11 @@ if (isset($_POST['btn_add_cat'])) {
 if (isset($_GET['del_cat'])) {
     requirePermission('category.manage');
     $cid = (int)$_GET['del_cat'];
-    $conn->query("DELETE FROM categories WHERE id = $cid");
-    header("Location: admin.php");
+    $stmtDelCat = $conn->prepare("DELETE FROM categories WHERE id = ?");
+    $stmtDelCat->bind_param("i", $cid);
+    $stmtDelCat->execute();
+    $stmtDelCat->close();
+    header("Location: admin.php?msg=" . urlencode("Đã xóa danh mục!"));
     exit();
 }
 
@@ -164,7 +192,9 @@ if (isset($_POST['btn_save_user'])) {
                 $stmtDup->execute();
                 if ($stmtDup->get_result()->fetch_assoc()) {
                     $alert = "Lỗi: Tên đăng nhập hoặc Email đã thuộc về tài khoản khác!";
+                    $stmtDup->close();
                 } else {
+                    $stmtDup->close();
                     if ($upass !== '' || $uconfirm !== '') {
                         if (strlen($upass) < 6) {
                             $alert = "Lỗi: Mật khẩu mới phải có tối thiểu 6 ký tự!";
@@ -176,8 +206,8 @@ if (isset($_POST['btn_save_user'])) {
                             $stmtUpd->bind_param("ssssi", $uname, $uemail, $urole, $hash, $uid);
                             $stmtUpd->execute();
                             $stmtUpd->close();
-                            $alert = "Đã cập nhật thông tin và mật khẩu mới cho '$uname'!";
-                            $edit_user = null;
+                            header("Location: admin.php?msg=" . urlencode("Đã cập nhật thông tin và mật khẩu mới cho '$uname'!"));
+                            exit();
                         }
                     } else {
                         // Để trống mật khẩu thì giữ nguyên mật khẩu hiện tại.
@@ -185,11 +215,10 @@ if (isset($_POST['btn_save_user'])) {
                         $stmtUpd->bind_param("sssi", $uname, $uemail, $urole, $uid);
                         $stmtUpd->execute();
                         $stmtUpd->close();
-                        $alert = "Đã cập nhật thông tin tài khoản '$uname'!";
-                        $edit_user = null;
+                        header("Location: admin.php?msg=" . urlencode("Đã cập nhật thông tin tài khoản '$uname'!"));
+                        exit();
                     }
                 }
-                $stmtDup->close();
             }
         } else {
             // ĐĂNG KÝ TÀI KHOẢN MỚI (INSERT)
@@ -203,15 +232,17 @@ if (isset($_POST['btn_save_user'])) {
                 $stmtDup->execute();
                 if ($stmtDup->get_result()->fetch_assoc()) {
                     $alert = "Lỗi: Tên đăng nhập hoặc Email đã tồn tại!";
+                    $stmtDup->close();
                 } else {
+                    $stmtDup->close();
                     $hash = password_hash($upass, PASSWORD_DEFAULT);
                     $stmtIns = $conn->prepare("INSERT INTO users (username, email, password, role) VALUES (?, ?, ?, ?)");
                     $stmtIns->bind_param("ssss", $uname, $uemail, $hash, $urole);
                     $stmtIns->execute();
                     $stmtIns->close();
-                    $alert = "Đã đăng ký tài khoản mới '$uname' thành công!";
+                    header("Location: admin.php?msg=" . urlencode("Đã đăng ký tài khoản mới '$uname' thành công!"));
+                    exit();
                 }
-                $stmtDup->close();
             }
         }
     }
@@ -246,7 +277,8 @@ if (isset($_POST['btn_change_role'])) {
         if ($targetRole === null) {
             $alert = "Lỗi: Không tìm thấy tài khoản!";
         } elseif ($targetRole === $new_role) {
-            $alert = "Vai trò của tài khoản #$uid không thay đổi.";
+            header("Location: admin.php?msg=" . urlencode("Vai trò của tài khoản #$uid không thay đổi."));
+            exit();
         } else {
             $transactionStarted = false;
             $roleChangeError = null;
@@ -278,7 +310,8 @@ if (isset($_POST['btn_change_role'])) {
 
                 if ($roleChangeError === null) {
                     $transactionStarted = false;
-                    $alert = "Đã đổi vai trò cho người dùng #$uid. Quyền tùy chỉnh riêng đã được đặt lại theo vai trò mới.";
+                    header("Location: admin.php?msg=" . urlencode("Đã đổi vai trò cho người dùng #$uid. Quyền tùy chỉnh riêng đã được đặt lại theo vai trò mới."));
+                    exit();
                 }
             } catch (mysqli_sql_exception $error) {
                 $roleChangeError = $error->getMessage();
@@ -313,7 +346,7 @@ if (isset($_GET['del_user'])) {
         $stmtDel->execute();
         $stmtDel->close();
     }
-    header("Location: admin.php");
+    header("Location: admin.php?msg=" . urlencode("Đã xóa tài khoản người dùng!"));
     exit();
 }
 
@@ -321,6 +354,12 @@ if (isset($_GET['del_user'])) {
 // --- 4. CẬP NHẬT TRẠNG THÁI ĐƠN HÀNG ---
 if (isset($_POST['btn_update_status'])) {
     requirePermission('order.manage');
+    $csrfTokenInput = $_POST['csrf_token'] ?? null;
+    if (!is_string($csrfTokenInput) || !verifyCsrfToken($csrfTokenInput)) {
+        http_response_code(403);
+        exit('Yêu cầu không hợp lệ. Vui lòng tải lại trang.');
+    }
+
     $order_id = (int)($_POST['order_id'] ?? 0);
     $statusInput = $_POST['status'] ?? '';
     $status = is_string($statusInput) ? trim($statusInput) : '';
@@ -342,7 +381,8 @@ if (isset($_POST['btn_update_status'])) {
         $stmt->bind_param("ssi", $status, $status, $order_id);
         $stmt->execute();
         $stmt->close();
-        $alert = "Đã cập nhật trạng thái đơn hàng #$order_id!";
+        header("Location: admin.php?msg=" . urlencode("Đã cập nhật trạng thái đơn hàng #$order_id!"));
+        exit();
     }
 }
 
@@ -385,9 +425,10 @@ if (isset($_POST['btn_update_status'])) {
         <div class="admin-grid">
             <div class="glass-panel">
                 <h3><?php echo $edit_product ? '✏️ SỬA MÔ HÌNH #' . $edit_product['id'] : '+ THÊM MÔ HÌNH MỚI'; ?></h3>
-                <form action="admin.php" method="POST" enctype="multipart/form-data">
-                    <input type="hidden" name="prod_id" value="<?php echo $edit_product ? $edit_product['id'] : 0; ?>">
-                    <input type="hidden" name="old_image" value="<?php echo $edit_product ? htmlspecialchars($edit_product['image']) : ''; ?>">
+               <form action="admin.php" method="POST" enctype="multipart/form-data">
+            <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8'); ?>">
+            <input type="hidden" name="prod_id" value="<?php echo $edit_product ? $edit_product['id'] : 0; ?>">
+            <input type="hidden" name="old_image" value="<?php echo $edit_product ? htmlspecialchars($edit_product['image']) : ''; ?>">
 
                     <input type="text" name="name" class="form-control" placeholder="Tên mô hình" value="<?php echo $edit_product ? htmlspecialchars($edit_product['name']) : ''; ?>" required>
                     
@@ -456,7 +497,7 @@ if (isset($_POST['btn_update_status'])) {
         </div>
         <?php endif; ?>
 
-        <!-- KHU VỰC QUẢN LÝ TÀI KHOẢN NGƯỜI DÙNG (ÁP DỤNG TX05) -->
+        <!-- KHU VỰC QUẢN LÝ TÀI KHOẢN NGƯỜI DÙNG  -->
         <?php if (hasPermission('user.manage')): ?>
 <div class="admin-grid" style="margin-top: 25px;">
     <div class="glass-panel">
@@ -581,10 +622,12 @@ if (isset($_POST['btn_update_status'])) {
             <div class="glass-panel table-responsive">
                 <h3>QUẢN LÝ MENU / PHÂN CẤP</h3>
                 <form action="admin.php" method="POST" style="display: flex; gap: 8px; margin-bottom: 16px;">
+                    <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8'); ?>">
                     <input type="text" name="cat_code" class="form-control" style="margin:0; width: 35%;" placeholder="Mã (VD: SD)" required>
                     <input type="text" name="cat_name" class="form-control" style="margin:0;" placeholder="Tên hiển thị (VD: Super Deformed)" required>
                     <button type="submit" name="btn_add_cat" class="mini-add-btn" style="width: auto; padding: 0 14px;">Thêm</button>
                 </form>
+
 
                 <table class="admin-table">
                     <thead>
@@ -665,6 +708,7 @@ if (isset($_POST['btn_update_status'])) {
                                 <td class="price-text"><?php echo number_format($order['total_price'], 0, ',', '.'); ?>₫</td>
                                 <td>
                                     <form action="admin.php" method="POST" class="status-form">
+                                        <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8'); ?>">
                                         <input type="hidden" name="order_id" value="<?php echo (int)$order['id']; ?>">
                                         <select name="status" class="form-control status-select" aria-label="Trạng thái đơn hàng">
                                             <?php foreach ($availableStatuses as $availableStatus): ?>

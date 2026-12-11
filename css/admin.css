@@ -582,3 +582,12 @@
         padding: 16px;
     }
 }
+    .admin-table select,
+    .admin-table button,
+    .admin-table a,
+    .inline-role-form,
+    .user-actions {
+        position: relative;
+        z-index: 10;
+        pointer-events: auto;
+    }

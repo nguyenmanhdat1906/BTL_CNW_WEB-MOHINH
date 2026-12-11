@@ -723,3 +723,38 @@ body {
     .slide-info-left { max-width: 100%; }
     .slide-info-left h2 { font-size: 22px; }
     }
+/* =========================================================
+   GIỮ NGUYÊN FORM 2 CỘT TRÁI PHẢI - CHỈ CỐ ĐỊNH TRƯỢT THEO
+   ========================================================= */
+.layout-wrapper > aside,
+.layout-wrapper > .sidebar-left,
+.layout-wrapper > .sidebar-right,
+.layout-wrapper > .left-col,
+.layout-wrapper > .right-col,
+.layout-wrapper > div:first-child,
+.layout-wrapper > div:last-child {
+    position: sticky;
+    top: 90px;
+    align-self: start;
+}
+
+/* Tắt sticky trên màn hình nhỏ (Mobile/Tablet) */
+@media (max-width: 1024px) {
+    .layout-wrapper > aside,
+    .layout-wrapper > .sidebar-left,
+    .layout-wrapper > .sidebar-right,
+    .layout-wrapper > .left-col,
+    .layout-wrapper > .right-col,
+    .layout-wrapper > div:first-child,
+    .layout-wrapper > div:last-child {
+        position: static;
+    }
+}
+.layout-wrapper > aside,
+.sidebar-left,
+.sidebar-right {
+    position: sticky;
+    top: 90px;
+    align-self: start;
+    z-index: 10; /* Đảm bảo luôn nổi lên trên để bấm được nút */
+}

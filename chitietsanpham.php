@@ -232,32 +232,37 @@ $current_spec = isset($specs[$grade]) ? $specs[$grade] : $specs['MG'];
                     })
                 });
                 const result = await response.json();
-                if (result.status === 'success') {
-                        alert(result.message);
-                        cart = [];
-                        saveAndRenderCart();
-                        toggleCart();
+                                if (result.status === 'success') {
+                    alert(result.message);
+                    cart = [];
+                    saveAndRenderCart();
+                    toggleCart();
                 } else {
-                        alert(result.message);
-                    }
-                } catch (error) {
-                        alert('Không thể kết nối tới máy chủ!');
-                    }
+                    alert(result.message);
                 }
-                    aveAndRenderCart();
-                // --- MỞ / ĐÓNG LỚP 3 KHI BẤM CHUỘT VÀO ẢNH ---
-                const layer3Backdrop = document.getElementById('layer3-backdrop');
-                const layer3Modal = document.getElementById('layer3-modal');
-                function openLayer3() {
-                    layer3Backdrop.classList.add('active');
-                    layer3Modal.classList.add('active');
-                }
-                function closeLayer3() {
-                    layer3Backdrop.classList.remove('active');
-                    layer3Modal.classList.remove('active');
-                }
-                    document.addEventListener('keydown', (e) => {
-                if (e.key === 'Escape') closeLayer3();
+            } catch (error) {
+                alert('Không thể kết nối tới máy chủ!');
+            }
+        }
+
+        saveAndRenderCart();
+
+        // --- MỞ / ĐÓNG LỚP 3 KHI BẤM CHUỘT VÀO ẢNH ---
+        const layer3Backdrop = document.getElementById('layer3-backdrop');
+        const layer3Modal = document.getElementById('layer3-modal');
+
+        function openLayer3() {
+            layer3Backdrop.classList.add('active');
+            layer3Modal.classList.add('active');
+        }
+
+        function closeLayer3() {
+            layer3Backdrop.classList.remove('active');
+            layer3Modal.classList.remove('active');
+        }
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') closeLayer3();
         });
     </script>
 </body>

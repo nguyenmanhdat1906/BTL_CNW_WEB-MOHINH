@@ -9,7 +9,7 @@ require_once 'includes/database.php';
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>GUNPLA HUB - Xưởng Mô Hình Gundam Chính Hãng</title>
     <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="css/trangchu.css?v=3">
+    <link rel="stylesheet" href="css/trangchu.css?v=5">
 </head>
 <body>
 
