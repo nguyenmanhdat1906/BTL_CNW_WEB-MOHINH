@@ -1,4 +1,8 @@
 <?php
+// Khởi tạo CSDL web_mohinh, tự động tạo các bảng dữ liệu (products, orders, users, categories) 
+// cùng 4 bảng phân quyền RBAC (roles, permissions, role_permissions, user_permissions), 
+// nạp sẵn tài khoản admin và cung cấp hàm chống XSS/CSRF.
+
 $conn = new mysqli("localhost", "root", "");
 if ($conn->connect_error) {
     die("Kết nối MySQL thất bại: " . $conn->connect_error);

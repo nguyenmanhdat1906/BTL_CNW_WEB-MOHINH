@@ -9,7 +9,7 @@ require_once 'includes/database.php';
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>GUNPLA HUB - Xưởng Mô Hình Gundam Chính Hãng</title>
     <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="css/trangchu.css?v=3">
+    <link rel="stylesheet" href="css/trangchu.css?v=6">
 </head>
 <body>
 
@@ -166,7 +166,12 @@ require_once 'includes/database.php';
                                 <button onclick="changeQty(${index}, 1)">+</button>
                             </div>
                         </div>
-                        <button class="remove-btn" onclick="removeItem(${index})">🗑</button>
+                        <button class="remove-btn" onclick="removeItem(${index})" title="Xóa khỏi giỏ">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                <polyline points="3 6 5 6 21 6"></polyline>
+                                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                            </svg>
+                        </button>
                     </div>
                 `;
             });
@@ -174,13 +179,26 @@ require_once 'includes/database.php';
             cartTotalEl.innerText = totalPrice.toLocaleString('vi-VN') + '₫';
         }
 
-        function showToast(message) {
-            const toast = document.getElementById('toast-msg');
-            if (!toast) return;
-            toast.innerText = message;
-            toast.classList.add('show');
-            setTimeout(() => toast.classList.remove('show'), 2500);
-        }
+    let toastTimeout;
+    function showToast(message) {
+        const toast = document.getElementById('toast-msg');
+        if (!toast) return;
+        
+        toast.innerText = message + ' ✕';
+        toast.classList.add('show');
+        
+        // Bấm vào thông báo là ẩn ngay lập tức
+        toast.onclick = function() {
+            toast.classList.remove('show');
+    };
+
+    // Xóa bộ đếm cũ nếu người dùng bấm thêm sản phẩm liên tục
+    clearTimeout(toastTimeout);
+    toastTimeout = setTimeout(() => {
+        toast.classList.remove('show');
+    }, 2500);
+}
+
 
         // Gửi đơn hàng về database
         async function checkout() {

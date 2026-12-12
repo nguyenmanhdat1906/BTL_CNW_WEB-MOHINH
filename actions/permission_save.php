@@ -1,3 +1,7 @@
+// Xử lý lưu dữ liệu từ form phân quyền vào CSDL 
+bằng Transaction (đảm bảo toàn vẹn dữ liệu), 
+có kiểm tra bảo mật CSRF Token và khóa quyền quản trị tối cao của Admin.
+
 <?php
 require_once __DIR__ . '/../includes/permission.php';
 requireAdmin();

@@ -1,3 +1,7 @@
+// Giao diện quản trị dành riêng cho Admin để chọn 
+và tích cấp/thu hồi từng quyền cho cả một vai trò (staff, user) hoặc 
+cấu hình bộ quyền riêng cho từng tài khoản cụ thể.
+
 <?php
 require_once 'includes/permission.php';
 requireAdmin();

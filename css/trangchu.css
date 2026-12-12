@@ -646,17 +646,29 @@ body {
     color: #070b14;
     }
     .remove-btn {
-    background: none;
-    border: none;
-    font-size: 16px;
+    width: 34px;
+    height: 34px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(230, 57, 70, 0.15); /* Nền đỏ mờ đồng bộ theme */
+    border: 1px solid rgba(230, 57, 70, 0.45);
+    border-radius: 10px;
+    color: #ff4d5a; /* Đổi màu icon sang đỏ sáng */
+    font-size: 15px;
     cursor: pointer;
-    opacity: 0.7;
-    transition: 0.2s;
-    }
-    .remove-btn:hover {
     opacity: 1;
-    transform: scale(1.1);
-    }
+    transition: all 0.25s ease;
+}
+
+    .remove-btn:hover {
+    background: #e63946;
+    border-color: #e63946;
+    color: #ffffff;
+    box-shadow: 0 0 12px rgba(230, 57, 70, 0.6);
+    transform: scale(1.06);
+}
+
     .cart-footer {
     padding: 20px 24px;
     border-top: 1px solid rgba(255, 255, 255, 0.12);
@@ -697,7 +709,9 @@ body {
     .toast-msg {
     position: fixed;
     bottom: 25px;
-    right: -350px;
+    right: -500px; /* Đẩy lùi hẳn ra ngoài màn hình */
+    visibility: hidden;
+    opacity: 0;
     padding: 14px 22px;
     background: rgba(0, 210, 255, 0.92);
     color: #070b14;
@@ -706,11 +720,14 @@ body {
     border-radius: 12px;
     box-shadow: 0 10px 25px rgba(0, 210, 255, 0.4);
     z-index: 1000;
-    transition: right 0.35s ease;
-    }
+    cursor: pointer; /* Hiện bàn tay khi di chuột vào để bấm tắt */
+    transition: all 0.35s ease;
+}
     .toast-msg.show {
     right: 25px;
-    }
+    visibility: visible;
+    opacity: 1;
+}
     /* ĐÁP ỨNG MÀN HÌNH NHỎ (RESPONSIVE) */
     @media (max-width: 1024px) {
     .layout-wrapper {
@@ -723,3 +740,38 @@ body {
     .slide-info-left { max-width: 100%; }
     .slide-info-left h2 { font-size: 22px; }
     }
+/* =========================================================
+   GIỮ NGUYÊN FORM 2 CỘT TRÁI PHẢI - CHỈ CỐ ĐỊNH TRƯỢT THEO
+   ========================================================= */
+.layout-wrapper > aside,
+.layout-wrapper > .sidebar-left,
+.layout-wrapper > .sidebar-right,
+.layout-wrapper > .left-col,
+.layout-wrapper > .right-col,
+.layout-wrapper > div:first-child,
+.layout-wrapper > div:last-child {
+    position: sticky;
+    top: 90px;
+    align-self: start;
+}
+
+/* Tắt sticky trên màn hình nhỏ (Mobile/Tablet) */
+@media (max-width: 1024px) {
+    .layout-wrapper > aside,
+    .layout-wrapper > .sidebar-left,
+    .layout-wrapper > .sidebar-right,
+    .layout-wrapper > .left-col,
+    .layout-wrapper > .right-col,
+    .layout-wrapper > div:first-child,
+    .layout-wrapper > div:last-child {
+        position: static;
+    }
+}
+.layout-wrapper > aside,
+.sidebar-left,
+.sidebar-right {
+    position: sticky;
+    top: 90px;
+    align-self: start;
+    z-index: 10; /* Đảm bảo luôn nổi lên trên để bấm được nút */
+}
