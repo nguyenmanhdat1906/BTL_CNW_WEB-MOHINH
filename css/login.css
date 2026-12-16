@@ -173,3 +173,52 @@ h2 {
     color: #00d2ff;
     text-decoration: underline;
 }
+/* CSS bổ sung cho hộp thông báo lỗi/thành công */
+.alert-box {
+    padding: 12px 15px;
+    border-radius: 10px;
+    margin-bottom: 18px;
+    font-size: 13px;
+    text-align: center;
+    font-weight: 500;
+}
+
+.alert-error {
+    background: rgba(230, 57, 70, 0.25);
+    border: 1px solid #e63946;
+    color: #ffccd5;
+}
+
+.alert-success {
+    background: rgba(0, 210, 255, 0.25);
+    border: 1px solid #00d2ff;
+    color: #caf0f8;
+}
+
+/* Định dạng ô mật khẩu có icon con mắt */
+.password-wrapper {
+    position: relative;
+}
+
+.input-group.password-wrapper input { /* Chừa khoảng trống bên phải cho con mắt */
+    padding-right: 45px;
+}
+
+
+.toggle-eye {
+    position: absolute;
+    right: 14px;
+    top: 50%;
+    transform: translateY(-50%);
+    cursor: pointer;
+    color: #6c757d;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: color 0.2s ease;
+    user-select: none;
+}
+
+.toggle-eye:hover {
+    color: #00d2ff;
+}
