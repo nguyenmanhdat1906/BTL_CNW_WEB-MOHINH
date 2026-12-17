@@ -216,20 +216,25 @@ require_once 'includes/database.php';
                 return;
             }
 
-            const totalPrice = cart.reduce((sum, item) => sum + item.price * item.qty, 0);
-
             try {
                 const response = await fetch('actions/luu_donhang.php', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-Token': '<?php echo htmlspecialchars(getCsrfToken(), ENT_QUOTES, "UTF-8"); ?>'
+                    },
                     body: JSON.stringify({
                         customer_name: cusName,
                         phone: cusPhone,
                         address: cusAddress,
-                        total_price: totalPrice,
-                        items: cart
+                        items: cart.map(item => ({
+                            id: item.id || null,
+                            name: item.name,
+                            qty: item.qty
+                        }))
                     })
                 });
+
 
                 const result = await response.json();
                 if (result.status === 'success') {

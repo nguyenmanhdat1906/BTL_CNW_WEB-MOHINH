@@ -1,85 +1,97 @@
 <?php
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
 require_once 'includes/database.php';
-session_start();
 
 $message = "";
 $msg_type = ""; // 'success' hoặc 'error'
 
 // XỬ LÝ ĐĂNG KÝ
 if (isset($_POST['btn_register'])) {
-    $username = trim($_POST['reg_username']);
-    $email = trim($_POST['reg_email']);
-    $password = $_POST['reg_password'];
-    $confirm_password = $_POST['reg_confirm_password'];
-
-    if ($password !== $confirm_password) {
-        $message = "Mật khẩu nhập lại không khớp!";
+    if (!verifyCsrfToken($_POST['csrf_token'] ?? null)) {
+        $message = "Phiên làm việc không hợp lệ. Vui lòng tải lại trang!";
         $msg_type = "error";
     } else {
-        // Kiểm tra xem username hoặc email đã tồn tại chưa
-        $check = $conn->prepare("SELECT id FROM users WHERE username = ? OR email = ?");
-        $check->bind_param("ss", $username, $email);
-        $check->execute();
-        $check->store_result();
+        $username = trim($_POST['reg_username'] ?? '');
+        $email = trim($_POST['reg_email'] ?? '');
+        $password = (string)($_POST['reg_password'] ?? '');
+        $confirm_password = (string)($_POST['reg_confirm_password'] ?? '');
 
-        if ($check->num_rows > 0) {
-            $message = "Tên tài khoản hoặc Email đã được sử dụng!";
+        if ($password !== $confirm_password) {
+            $message = "Mật khẩu nhập lại không khớp!";
             $msg_type = "error";
         } else {
-            // Mã hóa mật khẩu an toàn và lưu vào DB
-            $hashed_password = password_hash($password, PASSWORD_DEFAULT);
-            $stmt = $conn->prepare("INSERT INTO users (username, email, password) VALUES (?, ?, ?)");
-            $stmt->bind_param("sss", $username, $email, $hashed_password);
+            // Kiểm tra xem username hoặc email đã tồn tại chưa
+            $check = $conn->prepare("SELECT id FROM users WHERE username = ? OR email = ?");
+            $check->bind_param("ss", $username, $email);
+            $check->execute();
+            $check->store_result();
 
-            if ($stmt->execute()) {
-                $message = "Đăng ký Pilot thành công! Hãy đăng nhập ngay.";
-                $msg_type = "success";
-            } else {
-                $message = "Có lỗi xảy ra, vui lòng thử lại!";
+            if ($check->num_rows > 0) {
+                $message = "Tên tài khoản hoặc Email đã được sử dụng!";
                 $msg_type = "error";
+            } else {
+                // Mã hóa mật khẩu an toàn và lưu vào DB
+                $hashed_password = password_hash($password, PASSWORD_DEFAULT);
+                $stmt = $conn->prepare("INSERT INTO users (username, email, password) VALUES (?, ?, ?)");
+                $stmt->bind_param("sss", $username, $email, $hashed_password);
+
+                if ($stmt->execute()) {
+                    $message = "Đăng ký Pilot thành công! Hãy đăng nhập ngay.";
+                    $msg_type = "success";
+                } else {
+                    $message = "Có lỗi xảy ra, vui lòng thử lại!";
+                    $msg_type = "error";
+                }
+                $stmt->close();
             }
-            $stmt->close();
+            $check->close();
         }
-        $check->close();
     }
 }
 
 // XỬ LÝ ĐĂNG NHẬP
 if (isset($_POST['btn_login'])) {
-    $login_input = trim($_POST['username']);
-    $password = $_POST['password'];
+    if (!verifyCsrfToken($_POST['csrf_token'] ?? null)) {
+        $message = "Phiên làm việc không hợp lệ. Vui lòng tải lại trang!";
+        $msg_type = "error";
+    } else {
+        $login_input = trim($_POST['username'] ?? '');
+        $password = (string)($_POST['password'] ?? '');
 
-    // Lấy thêm cột role
-    $stmt = $conn->prepare("SELECT id, username, password, role FROM users WHERE username = ? OR email = ?");
-    $stmt->bind_param("ss", $login_input, $login_input);
-    $stmt->execute();
-    $result = $stmt->get_result();
+        // Lấy thêm cột role
+        $stmt = $conn->prepare("SELECT id, username, password, role FROM users WHERE username = ? OR email = ?");
+        $stmt->bind_param("ss", $login_input, $login_input);
+        $stmt->execute();
+        $result = $stmt->get_result();
 
-    if ($row = $result->fetch_assoc()) {
-        if (password_verify($password, $row['password'])) {
-             session_regenerate_id(true);
-            $_SESSION['user_id'] = $row['id'];
-            $_SESSION['username'] = $row['username'];
-            $_SESSION['role'] = $row['role']; // Lưu quyền vào Session
+        if ($row = $result->fetch_assoc()) {
+            if (password_verify($password, $row['password'])) {
+                session_regenerate_id(true);
+                $_SESSION['user_id'] = $row['id'];
+                $_SESSION['username'] = $row['username'];
+                $_SESSION['role'] = $row['role']; // Lưu quyền vào Session
+                $_SESSION['csrf_token'] = bin2hex(random_bytes(32)); // Làm mới CSRF token sau đăng nhập
 
-            // Nếu là admin thì chuyển thẳng vào trang quản trị, khách thì về trang chủ
-            if ($row['role'] === 'admin') {
-                header("Location: admin.php");
+                // Nếu là admin thì chuyển thẳng vào trang quản trị, khách thì về trang chủ
+                if ($row['role'] === 'admin') {
+                    header("Location: admin.php");
+                } else {
+                    header("Location: trangchu.php");
+                }
+                exit();
             } else {
-                header("Location: trangchu.php");
+                $message = "Sai mật khẩu! Vui lòng kiểm tra lại.";
+                $msg_type = "error";
             }
-            exit();
         } else {
-            $message = "Sai mật khẩu! Vui lòng kiểm tra lại.";
+            $message = "Tài khoản không tồn tại!";
             $msg_type = "error";
         }
-    } else {
-        $message = "Tài khoản không tồn tại!";
-        $msg_type = "error";
+        $stmt->close();
     }
-    $stmt->close();
 }
-
 ?>
 <!DOCTYPE html>
 <html lang="vi">
@@ -88,9 +100,7 @@ if (isset($_POST['btn_login'])) {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Đăng nhập & Đăng ký - Gundam Store</title>
     <link href="https://googleapis.com" rel="stylesheet">
-    <link rel="stylesheet" href="login.css">
     <link rel="stylesheet" href="css/login.css?v=99">
-
 </head>
 <body>
 
@@ -109,6 +119,7 @@ if (isset($_POST['btn_login'])) {
 
         <!-- FORM ĐĂNG NHẬP -->
         <form id="login-form" class="auth-form active" action="login.php" method="POST">
+            <input type="hidden" name="csrf_token" value="<?php echo e(getCsrfToken()); ?>">
             <h2>PILOT LOGIN</h2>
             <p class="subtitle">Chào mừng trở lại xưởng lắp ráp Gunpla</p>
 
@@ -133,6 +144,7 @@ if (isset($_POST['btn_login'])) {
 
         <!-- FORM ĐĂNG KÝ -->
         <form id="register-form" class="auth-form" action="login.php" method="POST">
+            <input type="hidden" name="csrf_token" value="<?php echo e(getCsrfToken()); ?>">
             <h2>NEW PILOT</h2>
             <p class="subtitle">Tạo tài khoản để sưu tầm mô hình</p>
 
@@ -158,9 +170,8 @@ if (isset($_POST['btn_login'])) {
                 </span>
             </div>
 
-
             <button type="submit" name="btn_register" class="submit-btn">ĐĂNG KÝ NGAY</button>
-            
+
             <div class="form-footer">
                 <a href="trangchu.php">← Về trang chủ</a>
             </div>
@@ -201,7 +212,6 @@ if (isset($_POST['btn_login'])) {
                 iconSpan.style.color = "#6c757d";
             }
         }
-
     </script>
 </body>
 </html>

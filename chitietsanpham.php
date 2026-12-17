@@ -1,6 +1,5 @@
 <?php
-session_start();
-require_once 'includes/database.php';
+require_once 'includes/permission.php';
 
 // Lấy ID sản phẩm từ URL (?id=...)
 $id = isset($_GET['id']) ? (int)$_GET['id'] : 0;
@@ -190,7 +189,12 @@ $current_spec = isset($specs[$grade]) ? $specs[$grade] : $specs['MG'];
                                 <button onclick="changeQty(${index}, 1)">+</button>
                             </div>
                         </div>
-                        <button class="remove-btn" onclick="removeItem(${index})">🗑</button>
+                        <button class="remove-btn" onclick="removeItem(${index})" title="Xóa khỏi giỏ">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                <polyline points="3 6 5 6 21 6"></polyline>
+                                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                            </svg>
+                        </button>
                     </div>
                 `;
             });
@@ -217,20 +221,25 @@ $current_spec = isset($specs[$grade]) ? $specs[$grade] : $specs['MG'];
                 return;
             }
 
-            const totalPrice = cart.reduce((sum, item) => sum + item.price * item.qty, 0);
-
             try {
                 const response = await fetch('actions/luu_donhang.php', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-Token': '<?php echo htmlspecialchars(getCsrfToken(), ENT_QUOTES, "UTF-8"); ?>'
+                    },
                     body: JSON.stringify({
                         customer_name: cusName,
                         phone: cusPhone,
                         address: cusAddress,
-                        total_price: totalPrice,
-                        items: cart
+                        items: cart.map(item => ({
+                            id: item.id || null,
+                            name: item.name,
+                            qty: item.qty
+                        }))
                     })
                 });
+
                 const result = await response.json();
                                 if (result.status === 'success') {
                     alert(result.message);
