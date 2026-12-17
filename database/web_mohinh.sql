@@ -57,6 +57,7 @@ CREATE TABLE `orders` (
   `address` text NOT NULL,
   `total_price` int(11) NOT NULL,
   `status` varchar(50) DEFAULT 'Chờ xác nhận',
+  `cancelled_at` datetime DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT current_timestamp()
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -205,6 +206,73 @@ ALTER TABLE `users`
 --
 ALTER TABLE `order_items`
   ADD CONSTRAINT `order_items_ibfk_1` FOREIGN KEY (`order_id`) REFERENCES `orders` (`id`) ON DELETE CASCADE;
+
+-- --------------------------------------------------------
+
+--
+-- Cấu trúc các bảng phân quyền RBAC
+--
+
+CREATE TABLE `roles` (
+  `code` varchar(30) NOT NULL,
+  `name` varchar(100) NOT NULL,
+  PRIMARY KEY (`code`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `permissions` (
+  `code` varchar(60) NOT NULL,
+  `name` varchar(100) NOT NULL,
+  `description` varchar(255) NOT NULL DEFAULT '',
+  PRIMARY KEY (`code`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `role_permissions` (
+  `role_code` varchar(30) NOT NULL,
+  `permission_code` varchar(60) NOT NULL,
+  PRIMARY KEY (`role_code`, `permission_code`),
+  CONSTRAINT `fk_role_permissions_role` FOREIGN KEY (`role_code`)
+    REFERENCES `roles` (`code`) ON DELETE CASCADE,
+  CONSTRAINT `fk_role_permissions_permission` FOREIGN KEY (`permission_code`)
+    REFERENCES `permissions` (`code`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `user_permissions` (
+  `user_id` int(11) NOT NULL,
+  `permission_code` varchar(60) NOT NULL,
+  `is_granted` tinyint(1) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`user_id`, `permission_code`),
+  CONSTRAINT `fk_user_permissions_user` FOREIGN KEY (`user_id`)
+    REFERENCES `users` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_user_permissions_permission` FOREIGN KEY (`permission_code`)
+    REFERENCES `permissions` (`code`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+--
+-- Dữ liệu mặc định cho các bảng phân quyền
+--
+
+INSERT INTO `roles` (`code`, `name`) VALUES
+  ('admin', 'Quản trị viên'),
+  ('staff', 'Nhân viên'),
+  ('user', 'Khách hàng');
+
+INSERT INTO `permissions` (`code`, `name`, `description`) VALUES
+  ('order.view', 'Xem đơn hàng của tôi', 'Xem lịch sử đơn hàng cá nhân'),
+  ('order.create', 'Tạo đơn hàng', 'Đặt hàng từ cửa hàng'),
+  ('product.manage', 'Quản lý sản phẩm', 'Thêm, sửa và xóa sản phẩm'),
+  ('category.manage', 'Quản lý danh mục', 'Thêm và xóa danh mục sản phẩm'),
+  ('order.manage', 'Quản lý đơn hàng', 'Xem và cập nhật trạng thái đơn hàng'),
+  ('user.manage', 'Quản lý tài khoản', 'Tạo, sửa, xóa tài khoản và vai trò'),
+  ('permission.manage', 'Phân quyền', 'Cấp quyền cho các vai trò');
+
+INSERT INTO `role_permissions` (`role_code`, `permission_code`) VALUES
+  ('staff', 'product.manage'),
+  ('staff', 'category.manage'),
+  ('staff', 'order.manage'),
+  ('staff', 'order.view'),
+  ('staff', 'order.create'),
+  ('user', 'order.view'),
+  ('user', 'order.create');
 COMMIT;
 
 /*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;
