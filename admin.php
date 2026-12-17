@@ -102,16 +102,18 @@ if (isset($_POST['btn_add_cat'])) {
         exit('Yêu cầu không hợp lệ. Vui lòng tải lại trang.');
     }
 
-    $code = strtoupper(trim($_POST['cat_code']));
+        $code = strtoupper(trim($_POST['cat_code']));
     $cname = trim($_POST['cat_name']);
-    $stmt = $conn->prepare("INSERT INTO categories (code, name) VALUES (?, ?)");
-    $stmt->bind_param("ss", $code, $cname);
-    if ($stmt->execute()) {
+    try {
+        $stmt = $conn->prepare("INSERT INTO categories (code, name) VALUES (?, ?)");
+        $stmt->bind_param("ss", $code, $cname);
+        $stmt->execute();
         $stmt->close();
         header("Location: admin.php?msg=" . urlencode("Đã thêm danh mục '$cname' lên Menu!"));
         exit();
+    } catch (mysqli_sql_exception $e) {
+        $alert = "Lỗi: Mã danh mục '$code' đã tồn tại!";
     }
-    $stmt->close();
 }
 
 if (isset($_GET['del_cat'])) {

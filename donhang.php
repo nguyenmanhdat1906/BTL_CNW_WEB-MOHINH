@@ -47,7 +47,9 @@ $username = $_SESSION['username'];
                 $orderRows = [];
                 while ($row = $orders->fetch_assoc()) {
                     $orderRows[] = $row;
-                    $grandTotal += (float)$row['total_price'];
+                    if (mb_strtolower(trim((string)$row['status']), 'UTF-8') !== 'đã hủy') {
+                        $grandTotal += (float)$row['total_price'];
+                    }
                 }
             ?>
                 <div class="order-summary">
@@ -78,9 +80,9 @@ $username = $_SESSION['username'];
                         'dang xu ly' => 'status-processing',
                         'đã xác nhận' => 'status-processing',
                         'da xac nhan' => 'status-processing',
-                        'đang giao' => 'status-processing',
+                        'đang giao hàng' => 'status-processing',
                         'dang giao' => 'status-processing',
-                        'đã giao' => 'status-completed',
+                        'đã giao hàng' => 'status-completed',
                         'da giao' => 'status-completed',
                         'hoàn thành' => 'status-completed',
                         'hoan thanh' => 'status-completed',

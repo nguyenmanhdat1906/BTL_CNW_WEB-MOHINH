@@ -33,7 +33,7 @@ $current_spec = isset($specs[$grade]) ? $specs[$grade] : $specs['MG'];
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?php echo htmlspecialchars($product['name']); ?> - GUNPLA HUB</title>
-    <link href="https://googleapis.com" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="css/trangchu.css">
     <link rel="stylesheet" href="css/chitietsanpham.css?v=9">
 </head>
