@@ -24,8 +24,8 @@
 
                 <div class="card-info">
                     <!-- Bấm vào tên để xem chi tiết -->
-                    <a href="chitietsanpham.php?id=<?php echo $row['id']; ?>" style="text-decoration: none;">
-                        <h3 style="transition: 0.2s;" onmouseover="this.style.color='#00d2ff'" onmouseout="this.style.color='#fff'">
+                    <a href="chitietsanpham.php?id=<?php echo $row['id']; ?>" class="product-title-link">
+                        <h3>
                             <?php echo htmlspecialchars($row['name']); ?>
                         </h3>
                     </a>
@@ -36,7 +36,7 @@
                             data-name="<?php echo htmlspecialchars($row['name']); ?>"
                             data-price="<?php echo $row['price']; ?>"
                             data-image="<?php echo htmlspecialchars($row['image']); ?>"
-                            onclick="addFromBtn(this)">
+                            data-cart-add>
                             + Thêm
                         </button>
                     </div>

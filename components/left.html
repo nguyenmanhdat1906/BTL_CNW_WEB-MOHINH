@@ -1,13 +1,13 @@
 <aside class="sidebar-left glass-panel">
     <h3>PHÂN CẤP (GRADE)</h3>
     <div class="filter-list">
-        <button class="filter-btn active" data-grade="all" onclick="filterByBtn(this)">Tất cả mô hình</button>
+        <button class="filter-btn active" data-grade="all">Tất cả mô hình</button>
         <?php
         $left_cats = $conn->query("SELECT * FROM categories ORDER BY id ASC");
         if ($left_cats):
             while ($lc = $left_cats->fetch_assoc()):
         ?>
-            <button class="filter-btn" data-grade="<?php echo htmlspecialchars($lc['code']); ?>" onclick="filterByBtn(this)">
+            <button class="filter-btn" data-grade="<?php echo htmlspecialchars($lc['code']); ?>">
                 <?php echo htmlspecialchars($lc['name']); ?>
             </button>
         <?php 

@@ -27,6 +27,7 @@ Website bán và quản lý mô hình Gundam/Gunpla, xây dựng bằng PHP, MyS
   - Hỗ trợ hiện/ẩn mật khẩu. Admin được chuyển tới trang quản trị sau khi đăng nhập.
 - **Lịch sử đơn hàng (`donhang.php`)**: hiển thị đơn, trạng thái, mặt hàng, địa chỉ nhận và tổng chi tiêu cho tài khoản có quyền `order.view`.
 - **Đăng xuất (`logout.php`)**: xóa dữ liệu phiên đăng nhập và cookie phiên.
+- **Menu theo quyền**: menu điều hướng luôn hiển thị; mục chưa được phép chuyển thành nhãn mờ không thể bấm. Nhóm Quản trị hiển thị các trang con và tự khóa nếu tài khoản không có quyền truy cập.
 
 ## 2. Chức năng quản trị
 
@@ -39,6 +40,7 @@ Website bán và quản lý mô hình Gundam/Gunpla, xây dựng bằng PHP, MyS
   `Chờ xác nhận`, `Đang xử lý`, `Đang giao hàng`, `Đã giao hàng`, `Đã hủy`.
   Đơn đã hủy được tự động xóa sau 48 giờ khi ứng dụng nhận request.
 - **Phân quyền (`permission_manage.php`)**: Admin có thể cấp quyền theo vai trò hoặc cấu hình quyền riêng cho từng tài khoản. Quyền riêng thay thế bộ quyền theo vai trò; quyền `permission.manage` của Admin luôn được giữ.
+- Trang quản trị và lịch sử đơn hàng kiểm tra quyền truy cập ở máy chủ, truy cập trực tiếp khi thiếu quyền trả HTTP 403. Từng thao tác quản trị và API đặt hàng cũng kiểm tra quyền riêng; nút đặt hàng bị vô hiệu hóa nếu tài khoản chưa có `order.create`.
 - Các biểu mẫu lưu dữ liệu và phân quyền có kiểm tra CSRF; cập nhật phân quyền dùng transaction.
 
 ### Các quyền trong hệ thống
@@ -71,7 +73,9 @@ Vai trò mặc định gồm `admin`, `staff`, `user`. Khi khởi tạo phân qu
 | `actions/permission_save.php` | Kiểm tra và lưu thay đổi quyền |
 | `includes/database.php` | Kết nối MySQL/PDO, khởi tạo bảng/dữ liệu và hàm CSRF |
 | `includes/permission.php` | Nạp quyền hiện tại và chặn truy cập không đủ quyền |
+| `includes/menu_access.php` | Kiểm tra quyền mở trang, quyền thao tác và phản hồi 403 |
 | `components/` | Header, footer/giỏ hàng, nội dung và hai sidebar dùng chung |
+| `js/` | JavaScript tách riêng theo trang và phần giỏ hàng dùng chung |
 | `css/` | Kiểu giao diện riêng cho từng trang và stylesheet chung |
 | `database/web_mohinh.sql` | Bản dump SQL có dữ liệu mẫu |
 | `images/` | Ảnh nền và ảnh mô hình |

@@ -4,9 +4,9 @@ có chặn ngay từ đầu nếu tài khoản không có quyền order.create.
 
 <?php
 header('Content-Type: application/json');
-require_once __DIR__ . '/../includes/permission.php';
+require_once __DIR__ . '/../includes/menu_access.php';
 
-if (!hasPermission('order.create')) {
+if (!canMenuAction(['url' => 'trangchu.php', 'permission_code' => 'public'], 'order.create')) {
     http_response_code(403);
     echo json_encode(['status' => 'error', 'message' => 'Bạn cần đăng nhập để đặt hàng.']);
     exit();

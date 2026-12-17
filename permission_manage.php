@@ -112,7 +112,7 @@ $csrfToken = getCsrfToken();
                 <?php if (!$accountUser): ?>
                     <form method="get" action="permission_manage.php" class="role-picker">
                         <label for="role-select">Vai trò cần cấu hình</label>
-                        <select id="role-select" name="role" class="form-control" onchange="this.form.submit()">
+                        <select id="role-select" name="role" class="form-control" data-auto-submit>
                             <?php foreach ($roles as $role): ?>
                                 <option value="<?php echo htmlspecialchars($role['code']); ?>"
                                     <?php echo $selectedRole === $role['code'] ? 'selected' : ''; ?>>
@@ -125,8 +125,7 @@ $csrfToken = getCsrfToken();
 
                 <form method="get" action="permission_manage.php" class="account-picker">
                     <label for="account-select">Chọn tài khoản cụ thể</label>
-                    <select id="account-select" name="user_id" class="form-control"
-                            onchange="if (this.value) this.form.submit()">
+                    <select id="account-select" name="user_id" class="form-control" data-auto-submit>
                         <option value="" disabled <?php echo $accountUser ? '' : 'selected'; ?>>
                             -- Chọn tài khoản --
                         </option>
@@ -204,11 +203,6 @@ $csrfToken = getCsrfToken();
 
     <?php include 'components/footer.html'; ?>
 
-    <script>
-        function toggleCart() {
-            document.getElementById('cart-drawer').classList.toggle('open');
-            document.getElementById('cart-overlay').classList.toggle('show');
-        }
-    </script>
+    <script src="js/permission_manage.js"></script>
 </body>
 </html>

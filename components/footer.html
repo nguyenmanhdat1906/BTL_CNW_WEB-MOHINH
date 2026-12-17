@@ -1,13 +1,20 @@
+<?php
+require_once __DIR__ . '/../includes/menu_access.php';
+$canCreateOrder = canMenuAction(
+    ['url' => 'trangchu.php', 'permission_code' => 'public'],
+    'order.create'
+);
+?>
 <footer class="glass-footer">
     <p>© 2026 GUNPLA HUB - Dự án Website Mô Hình Gundam (BTL Công Nghệ Web).</p>
 </footer>
 
 <!-- NGĂN KÉO GIỎ HÀNG KÍNH MỜ -->
-<div id="cart-overlay" class="cart-overlay" onclick="toggleCart()"></div>
+<div id="cart-overlay" class="cart-overlay" data-cart-toggle></div>
 <aside id="cart-drawer" class="cart-drawer">
     <div class="cart-header">
         <h3>KHO ĐỒ PILOT (GIỎ HÀNG)</h3>
-        <button class="close-cart" onclick="toggleCart()">✕</button>
+        <button class="close-cart" data-cart-toggle>✕</button>
     </div>
 
     <div id="cart-items" class="cart-items"></div>
@@ -23,7 +30,12 @@
                 <span>Tổng cộng:</span>
                 <span id="cart-total-price">0₫</span>
             </div>
-            <button class="checkout-btn" onclick="checkout()">TIẾN HÀNH ĐẶT HÀNG</button>
+            <?php if ($canCreateOrder): ?>
+                <button class="checkout-btn" data-cart-checkout>TIẾN HÀNH ĐẶT HÀNG</button>
+            <?php else: ?>
+                <button class="checkout-btn" disabled aria-disabled="true">KHÔNG CÓ QUYỀN ĐẶT HÀNG</button>
+                <p class="permission-hint">Tài khoản chưa được cấp quyền tạo đơn hàng.</p>
+            <?php endif; ?>
         <?php else: ?>
             <div class="cart-total">
                 <span>Tổng cộng:</span>
@@ -40,3 +52,4 @@
 </aside>
 
 <div id="toast-msg" class="toast-msg">Đã thêm mô hình vào giỏ hàng!</div>
+<script src="js/cart-ui.js"></script>

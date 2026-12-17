@@ -50,7 +50,7 @@ $current_spec = isset($specs[$grade]) ? $specs[$grade] : $specs['MG'];
 
         <!-- Khung chi tiết sản phẩm kính mờ (Ảnh tự nở rộng liền mạch khi rê chuột) -->
         <div class="detail-glass-box">
-            <div class="detail-img-box" onclick="openLayer3()">
+            <div class="detail-img-box" data-modal-open>
                 <img src="<?php echo htmlspecialchars($product['image']); ?>" alt="<?php echo htmlspecialchars($product['name']); ?>">
             </div>
 
@@ -86,16 +86,16 @@ $current_spec = isset($specs[$grade]) ? $specs[$grade] : $specs['MG'];
 
                 <div class="action-row">
                     <div class="qty-selector">
-                        <button type="button" onclick="updateDetailQty(-1)">-</button>
+                        <button type="button" data-detail-qty="-1">-</button>
                         <input type="text" id="detail-qty" value="1" readonly>
-                        <button type="button" onclick="updateDetailQty(1)">+</button>
+                        <button type="button" data-detail-qty="1">+</button>
                     </div>
 
                     <button type="button" class="btn-buy-big"
                         data-name="<?php echo htmlspecialchars($product['name']); ?>"
                         data-price="<?php echo (int)$product['price']; ?>"
                         data-image="<?php echo htmlspecialchars($product['image']); ?>"
-                        onclick="addDetailToCart(this)">
+                        data-cart-add-detail>
                         🛒 THÊM VÀO KHO ĐỒ PILOT
                     </button>
                 </div>
@@ -104,9 +104,9 @@ $current_spec = isset($specs[$grade]) ? $specs[$grade] : $specs['MG'];
     </main>
 
     <!-- LỚP 3: Khung phóng to đồng đều giữa màn hình khi BẤM CHUỘT -->
-    <div id="layer3-backdrop" class="layer3-backdrop" onclick="closeLayer3()"></div>
+    <div id="layer3-backdrop" class="layer3-backdrop" data-modal-close></div>
     <div id="layer3-modal" class="layer3-modal">
-        <button type="button" class="layer3-close" onclick="closeLayer3()">✕</button>
+        <button type="button" class="layer3-close" data-modal-close>✕</button>
         <img src="<?php echo htmlspecialchars($product['image']); ?>" alt="<?php echo htmlspecialchars($product['name']); ?>">
         <div class="layer3-title"><?php echo htmlspecialchars($product['name']); ?></div>
     </div>
@@ -114,156 +114,6 @@ $current_spec = isset($specs[$grade]) ? $specs[$grade] : $specs['MG'];
     <!-- Nhúng Footer & Ngăn kéo Giỏ hàng dùng chung -->
     <?php include 'components/footer.html'; ?>
 
-    <script>
-        let cart = JSON.parse(localStorage.getItem('gunpla_cart')) || [];
-
-        function updateDetailQty(delta) {
-            const qtyInput = document.getElementById('detail-qty');
-            let current = parseInt(qtyInput.value) + delta;
-            if (current < 1) current = 1;
-            qtyInput.value = current;
-        }
-
-        function addDetailToCart(btn) {
-            const name = btn.getAttribute('data-name');
-            const price = Number(btn.getAttribute('data-price'));
-            const image = btn.getAttribute('data-image');
-            const qty = parseInt(document.getElementById('detail-qty').value);
-
-            const existingItem = cart.find(item => item.name === name);
-            if (existingItem) {
-                existingItem.qty += qty;
-            } else {
-                cart.push({ name: name, price: price, image: image, qty: qty });
-            }
-
-            saveAndRenderCart();
-            showToast(`Đã thêm ${qty}x "${name}" vào giỏ!`);
-        }
-
-        function toggleCart() {
-            document.getElementById('cart-drawer').classList.toggle('open');
-            document.getElementById('cart-overlay').classList.toggle('show');
-        }
-
-        function changeQty(index, delta) {
-            cart[index].qty += delta;
-            if (cart[index].qty <= 0) cart.splice(index, 1);
-            saveAndRenderCart();
-        }
-
-        function removeItem(index) {
-            cart.splice(index, 1);
-            saveAndRenderCart();
-        }
-
-        function saveAndRenderCart() {
-            localStorage.setItem('gunpla_cart', JSON.stringify(cart));
-            const cartCountEl = document.getElementById('cart-count');
-            const cartItemsEl = document.getElementById('cart-items');
-            const cartTotalEl = document.getElementById('cart-total-price');
-
-            if (cartCountEl) {
-                cartCountEl.innerText = cart.reduce((sum, item) => sum + item.qty, 0);
-            }
-            if (!cartItemsEl || !cartTotalEl) return;
-
-            if (cart.length === 0) {
-                cartItemsEl.innerHTML = '<p class="empty-cart">Chưa có mô hình nào trong kho của bạn.</p>';
-                cartTotalEl.innerText = '0₫';
-                return;
-            }
-
-            let html = '';
-            let totalPrice = 0;
-            cart.forEach((item, index) => {
-                totalPrice += item.price * item.qty;
-                html += `
-                    <div class="cart-item">
-                        <img src="${item.image}" alt="${item.name}">
-                        <div class="item-details">
-                            <h4>${item.name}</h4>
-                            <span class="item-price">${item.price.toLocaleString('vi-VN')}₫</span>
-                            <div class="qty-controls">
-                                <button onclick="changeQty(${index}, -1)">-</button>
-                                <span>${item.qty}</span>
-                                <button onclick="changeQty(${index}, 1)">+</button>
-                            </div>
-                        </div>
-                        <button class="remove-btn" onclick="removeItem(${index})">🗑</button>
-                    </div>
-                `;
-            });
-            cartItemsEl.innerHTML = html;
-            cartTotalEl.innerText = totalPrice.toLocaleString('vi-VN') + '₫';
-        }
-
-        function showToast(message) {
-            const toast = document.getElementById('toast-msg');
-            if (!toast) return;
-            toast.innerText = message;
-            toast.classList.add('show');
-            setTimeout(() => toast.classList.remove('show'), 2500);
-        }
-
-        async function checkout() {
-            if (cart.length === 0) return alert('Giỏ hàng của bạn đang trống!');
-            const cusName = document.getElementById('cus-name').value.trim();
-            const cusPhone = document.getElementById('cus-phone').value.trim();
-            const cusAddress = document.getElementById('cus-address').value.trim();
-
-            if (!cusName || !cusPhone || !cusAddress) {
-                alert('Vui lòng điền đầy đủ Tên, Số điện thoại và Địa chỉ giao hàng!');
-                return;
-            }
-
-            const totalPrice = cart.reduce((sum, item) => sum + item.price * item.qty, 0);
-
-            try {
-                const response = await fetch('actions/luu_donhang.php', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        customer_name: cusName,
-                        phone: cusPhone,
-                        address: cusAddress,
-                        total_price: totalPrice,
-                        items: cart
-                    })
-                });
-                const result = await response.json();
-                                if (result.status === 'success') {
-                    alert(result.message);
-                    cart = [];
-                    saveAndRenderCart();
-                    toggleCart();
-                } else {
-                    alert(result.message);
-                }
-            } catch (error) {
-                alert('Không thể kết nối tới máy chủ!');
-            }
-        }
-
-        saveAndRenderCart();
-
-        // --- MỞ / ĐÓNG LỚP 3 KHI BẤM CHUỘT VÀO ẢNH ---
-        const layer3Backdrop = document.getElementById('layer3-backdrop');
-        const layer3Modal = document.getElementById('layer3-modal');
-
-        function openLayer3() {
-            layer3Backdrop.classList.add('active');
-            layer3Modal.classList.add('active');
-        }
-
-        function closeLayer3() {
-            layer3Backdrop.classList.remove('active');
-            layer3Modal.classList.remove('active');
-        }
-
-        document.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape') closeLayer3();
-        });
-    </script>
+    <script src="js/chitietsanpham.js"></script>
 </body>
 </html>

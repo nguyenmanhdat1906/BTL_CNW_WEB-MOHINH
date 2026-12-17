@@ -49,18 +49,96 @@ body {
     color: #e63946;
 }
 
-.nav-links a {
+.nav-links {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    list-style: none;
+}
+
+.nav-links a,
+.nav-links summary {
     color: rgba(255, 255, 255, 0.8);
     text-decoration: none;
-    margin: 0 16px;
+    margin: 0;
     font-size: 14px;
     font-weight: 500;
     transition: 0.3s;
 }
 
-.nav-links a:hover, .nav-links a.active {
+.nav-links summary {
+    cursor: pointer;
+    list-style: none;
+}
+
+.nav-links summary::-webkit-details-marker {
+    display: none;
+}
+
+.nav-links a:hover,
+.nav-links a.active,
+.nav-links summary:hover {
     color: #00d2ff;
     text-shadow: 0 0 10px rgba(0, 210, 255, 0.5);
+}
+
+.nav-menu-group {
+    position: relative;
+}
+
+.nav-submenu {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    z-index: 110;
+    min-width: 210px;
+    padding: 8px;
+    list-style: none;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 10px;
+    background: rgba(10, 15, 30, 0.96);
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+}
+
+.nav-menu-group:hover > details > .nav-submenu,
+.nav-menu-group:focus-within > details > .nav-submenu {
+    display: block;
+}
+
+.nav-submenu li + li {
+    margin-top: 3px;
+}
+
+.nav-submenu a,
+.nav-submenu .menu-disabled {
+    display: block;
+    padding: 9px 11px;
+    white-space: nowrap;
+}
+
+.menu-disabled {
+    color: rgba(255, 255, 255, 0.42);
+    cursor: not-allowed;
+}
+
+.nav-submenu .menu-disabled {
+    display: block;
+    padding: 9px 11px;
+}
+
+.account-link {
+    color: #00d2ff;
+    font-family: 'Orbitron', sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.permission-hint {
+    margin-top: 8px;
+    color: #ffccd5;
+    font-size: 12px;
+    text-align: center;
 }
 
 .header-actions {
@@ -419,6 +497,18 @@ body {
     color: #ffffff;
 }
 
+.product-title-link {
+    text-decoration: none;
+}
+
+.product-title-link h3 {
+    transition: color 0.2s;
+}
+
+.product-title-link:hover h3 {
+    color: #00d2ff;
+}
+
 .card-info .series {
     font-size: 12px;
     color: rgba(255, 255, 255, 0.6);
@@ -705,6 +795,11 @@ body {
     background: linear-gradient(135deg, #ff4d5a, #e63946);
     box-shadow: 0 8px 20px rgba(230, 57, 70, 0.6);
     }
+    .checkout-btn:disabled {
+    opacity: 0.48;
+    cursor: not-allowed;
+    box-shadow: none;
+    }
     /* THÔNG BÁO NỔI (TOAST) */
     .toast-msg {
     position: fixed;
@@ -735,6 +830,18 @@ body {
     }
     }
     @media (max-width: 768px) {
+    .glass-header {
+    flex-wrap: wrap;
+    gap: 12px;
+    }
+    .glass-header nav {
+    order: 3;
+    width: 100%;
+    }
+    .nav-links {
+    flex-wrap: wrap;
+    gap: 8px 14px;
+    }
     .hero-slider { height: 360px; }
     .slide-bottom-bar { flex-direction: column; align-items: flex-start; padding: 25px; }
     .slide-info-left { max-width: 100%; }
