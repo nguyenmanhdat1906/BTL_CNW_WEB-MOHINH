@@ -120,6 +120,16 @@ require_once 'includes/database.php';
             saveAndRenderCart();
             showToast(`Đã thêm "${name}" vào giỏ!`);
         }
+        
+        function escapeHtml(str) {
+            return String(str).replace(/[&<>"']/g, ch => ({
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#39;'
+            })[ch]);
+        }
 
         function changeQty(index, delta) {
             cart[index].qty += delta;
@@ -156,13 +166,13 @@ require_once 'includes/database.php';
                 totalPrice += item.price * item.qty;
                 html += `
                     <div class="cart-item">
-                        <img src="${item.image}" alt="${item.name}">
+                        <img src="${escapeHtml(item.image)}" alt="${escapeHtml(item.name)}">
                         <div class="item-details">
-                            <h4>${item.name}</h4>
-                            <span class="item-price">${item.price.toLocaleString('vi-VN')}₫</span>
+                            <h4>${escapeHtml(item.name)}</h4>
+                            <span class="item-price">${Number(item.price).toLocaleString('vi-VN')}₫</span>
                             <div class="qty-controls">
                                 <button onclick="changeQty(${index}, -1)">-</button>
-                                <span>${item.qty}</span>
+                                <span>${Number(item.qty)}</span>
                                 <button onclick="changeQty(${index}, 1)">+</button>
                             </div>
                         </div>
@@ -175,6 +185,7 @@ require_once 'includes/database.php';
                     </div>
                 `;
             });
+
             cartItemsEl.innerHTML = html;
             cartTotalEl.innerText = totalPrice.toLocaleString('vi-VN') + '₫';
         }

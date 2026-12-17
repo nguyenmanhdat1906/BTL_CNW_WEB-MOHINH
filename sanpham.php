@@ -1,6 +1,5 @@
 <?php
-session_start();
-require_once 'includes/database.php';
+require_once 'includes/permission.php';
 
 // Lấy toàn bộ sản phẩm từ database (sắp xếp mới nhất lên đầu)
 $sql = "SELECT * FROM products ORDER BY id DESC";
@@ -12,6 +11,14 @@ if ($result && $result->num_rows > 0) {
         $products[] = $row;
     }
 }
+
+$categories = [];
+$catResult = $conn->query("SELECT code, name FROM categories ORDER BY id ASC");
+if ($catResult && $catResult->num_rows > 0) {
+    while ($catRow = $catResult->fetch_assoc()) {
+        $categories[] = $catRow;
+    }
+}
 ?>
 <!DOCTYPE html>
 <html lang="vi">
@@ -19,7 +26,7 @@ if ($result && $result->num_rows > 0) {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Tất Cả Mô Hình - GUNPLA HUB</title>
-    <link href="https://googleapis.com" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="css/trangchu.css">
     <link rel="stylesheet" href="css/sanpham.css?v=1">
 </head>
@@ -37,10 +44,13 @@ if ($result && $result->num_rows > 0) {
         <div class="catalog-toolbar">
             <div class="grade-tabs">
                 <button type="button" class="grade-tab active" data-grade="all" onclick="setGradeFilter('all', this)">TẤT CẢ</button>
-                <button type="button" class="grade-tab" data-grade="hg" onclick="setGradeFilter('hg', this)">HG (1/144)</button>
-                <button type="button" class="grade-tab" data-grade="rg" onclick="setGradeFilter('rg', this)">RG (1/144)</button>
-                <button type="button" class="grade-tab" data-grade="mg" onclick="setGradeFilter('mg', this)">MG (1/100)</button>
-                <button type="button" class="grade-tab" data-grade="pg" onclick="setGradeFilter('pg', this)">PG (1/60)</button>
+                <?php foreach ($categories as $cat):
+                    $catCodeLower = strtolower(trim($cat['code']));
+                ?>
+                    <button type="button" class="grade-tab" data-grade="<?php echo htmlspecialchars($catCodeLower); ?>" onclick="setGradeFilter('<?php echo htmlspecialchars($catCodeLower, ENT_QUOTES); ?>', this)">
+                        <?php echo htmlspecialchars($cat['name']); ?>
+                    </button>
+                <?php endforeach; ?>
             </div>
 
             <div class="search-sort-group">
@@ -61,7 +71,7 @@ if ($result && $result->num_rows > 0) {
         <!-- Lưới hiển thị toàn bộ sản phẩm -->
         <div class="product-grid" id="all-products-grid">
             <?php if (count($products) > 0): ?>
-                <?php foreach ($products as $row): 
+                <?php foreach ($products as $row):
                     $grade_lower = strtolower(trim($row['grade']));
                     $badge_class = ($grade_lower === 'pg') ? 'card-badge pg' : 'card-badge';
                 ?>
@@ -89,6 +99,7 @@ if ($result && $result->num_rows > 0) {
                             <div class="price-row">
                                 <span class="price"><?php echo number_format($row['price'], 0, ',', '.'); ?>₫</span>
                                 <button type="button" class="add-cart-btn"
+                                    data-id="<?php echo (int)$row['id']; ?>"
                                     data-name="<?php echo htmlspecialchars($row['name']); ?>"
                                     data-price="<?php echo (int)$row['price']; ?>"
                                     data-image="<?php echo htmlspecialchars($row['image']); ?>"
@@ -165,24 +176,36 @@ if ($result && $result->num_rows > 0) {
         // --- XỬ LÝ GIỎ HÀNG ĐỒNG BỘ ---
         let cart = JSON.parse(localStorage.getItem('gunpla_cart')) || [];
 
+        function escapeHtml(str) {
+            return String(str).replace(/[&<>"']/g, ch => ({
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#39;'
+            })[ch]);
+        }
+
         function toggleCart() {
             document.getElementById('cart-drawer').classList.toggle('open');
             document.getElementById('cart-overlay').classList.toggle('show');
         }
 
         function addFromBtn(btn) {
+            const id = Number(btn.getAttribute('data-id')) || null;
             const name = btn.getAttribute('data-name');
             const price = Number(btn.getAttribute('data-price'));
             const image = btn.getAttribute('data-image');
-            addToCart(name, price, image);
+            addToCart(name, price, image, id);
         }
 
-        function addToCart(name, price, image) {
+        function addToCart(name, price, image, id = null) {
             const existingItem = cart.find(item => item.name === name);
             if (existingItem) {
                 existingItem.qty += 1;
+                if (id && !existingItem.id) existingItem.id = id;
             } else {
-                cart.push({ name: name, price: price, image: image, qty: 1 });
+                cart.push({ id: id, name: name, price: price, image: image, qty: 1 });
             }
             saveAndRenderCart();
             showToast(`Đã thêm "${name}" vào giỏ!`);
@@ -220,19 +243,24 @@ if ($result && $result->num_rows > 0) {
             let totalPrice = 0;
             cart.forEach((item, index) => {
                 totalPrice += item.price * item.qty;
-                                html += `
+                html += `
                     <div class="cart-item">
-                        <img src="${item.image}" alt="${item.name}">
+                        <img src="${escapeHtml(item.image)}" alt="${escapeHtml(item.name)}">
                         <div class="item-details">
-                            <h4>${item.name}</h4>
-                            <span class="item-price">${item.price.toLocaleString('vi-VN')}₫</span>
+                            <h4>${escapeHtml(item.name)}</h4>
+                            <span class="item-price">${Number(item.price).toLocaleString('vi-VN')}₫</span>
                             <div class="qty-controls">
                                 <button onclick="changeQty(${index}, -1)">-</button>
-                                <span>${item.qty}</span>
+                                <span>${Number(item.qty)}</span>
                                 <button onclick="changeQty(${index}, 1)">+</button>
                             </div>
                         </div>
-                        <button class="remove-btn" onclick="removeItem(${index})">🗑</button>
+                        <button class="remove-btn" onclick="removeItem(${index})" title="Xóa khỏi giỏ">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                <polyline points="3 6 5 6 21 6"></polyline>
+                                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                            </svg>
+                        </button>
                     </div>
                 `;
             });
@@ -259,18 +287,22 @@ if ($result && $result->num_rows > 0) {
                 return;
             }
 
-            const totalPrice = cart.reduce((sum, item) => sum + item.price * item.qty, 0);
-
             try {
                 const response = await fetch('actions/luu_donhang.php', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-Token': '<?php echo htmlspecialchars(getCsrfToken(), ENT_QUOTES, "UTF-8"); ?>'
+                    },
                     body: JSON.stringify({
                         customer_name: cusName,
                         phone: cusPhone,
                         address: cusAddress,
-                        total_price: totalPrice,
-                        items: cart
+                        items: cart.map(item => ({
+                            id: item.id || null,
+                            name: item.name,
+                            qty: item.qty
+                        }))
                     })
                 });
                 const result = await response.json();
@@ -291,5 +323,3 @@ if ($result && $result->num_rows > 0) {
     </script>
 </body>
 </html>
-
-                

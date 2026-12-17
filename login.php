@@ -18,7 +18,13 @@ if (isset($_POST['btn_register'])) {
         $password = (string)($_POST['reg_password'] ?? '');
         $confirm_password = (string)($_POST['reg_confirm_password'] ?? '');
 
-        if ($password !== $confirm_password) {
+        if ($username === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            $message = "Tên tài khoản không được trống và Email phải đúng định dạng!";
+            $msg_type = "error";
+        } elseif (strlen($password) < 6) {
+            $message = "Mật khẩu phải có tối thiểu 6 ký tự!";
+            $msg_type = "error";
+        } elseif ($password !== $confirm_password) {
             $message = "Mật khẩu nhập lại không khớp!";
             $msg_type = "error";
         } else {
@@ -99,7 +105,7 @@ if (isset($_POST['btn_login'])) {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Đăng nhập & Đăng ký - Gundam Store</title>
-    <link href="https://googleapis.com" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="css/login.css?v=99">
 </head>
 <body>

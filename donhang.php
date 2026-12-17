@@ -33,6 +33,19 @@ $username = $_SESSION['username'];
                 </div>
                 <a href="trangchu.php#products" class="shop-more-btn">Tiếp tục mua sắm</a>
             </div>
+            <?php
+            $orderAlerts = [
+                'cancelled' => 'Đã hủy đơn hàng thành công.',
+                'cannot_cancel' => 'Đơn hàng này không thể hủy (đã xử lý hoặc không thuộc tài khoản của bạn).',
+                'invalid' => 'Yêu cầu hủy đơn không hợp lệ. Vui lòng tải lại trang.'
+            ];
+            $msgKey = $_GET['msg'] ?? '';
+            if (is_string($msgKey) && isset($orderAlerts[$msgKey])):
+            ?>
+                <div class="alert-banner" style="margin-bottom: 16px;">
+                    <?php echo htmlspecialchars($orderAlerts[$msgKey], ENT_QUOTES, 'UTF-8'); ?>
+                </div>
+            <?php endif; ?>
 
             <?php
             $user_id = (int)$_SESSION['user_id'];
@@ -47,7 +60,9 @@ $username = $_SESSION['username'];
                 $orderRows = [];
                 while ($row = $orders->fetch_assoc()) {
                     $orderRows[] = $row;
-                    $grandTotal += (float)$row['total_price'];
+                    if (mb_strtolower(trim((string)$row['status']), 'UTF-8') !== 'đã hủy') {
+                        $grandTotal += (float)$row['total_price'];
+                    }
                 }
             ?>
                 <div class="order-summary">
@@ -78,9 +93,9 @@ $username = $_SESSION['username'];
                         'dang xu ly' => 'status-processing',
                         'đã xác nhận' => 'status-processing',
                         'da xac nhan' => 'status-processing',
-                        'đang giao' => 'status-processing',
+                        'đang giao hàng' => 'status-processing',
                         'dang giao' => 'status-processing',
-                        'đã giao' => 'status-completed',
+                        'đã giao hàng' => 'status-completed',
                         'da giao' => 'status-completed',
                         'hoàn thành' => 'status-completed',
                         'hoan thanh' => 'status-completed',
@@ -223,6 +238,16 @@ $username = $_SESSION['username'];
             }
         }
 
+        function escapeHtml(str) {
+            return String(str).replace(/[&<>"']/g, ch => ({
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#39;'
+            })[ch]);
+        }
+
         function saveAndRenderCart() {
             localStorage.setItem('gunpla_cart', JSON.stringify(cart));
             const count = document.getElementById('cart-count');
@@ -242,21 +267,28 @@ $username = $_SESSION['username'];
             cart.forEach((item, index) => {
                 sum += item.price * item.qty;
                 html += `<div class="cart-item">
-                    <img src="${item.image}" alt="${item.name}">
+                    <img src="${escapeHtml(item.image)}" alt="${escapeHtml(item.name)}">
                     <div class="item-details">
-                        <h4>${item.name}</h4>
-                        <span class="item-price">${item.price.toLocaleString('vi-VN')}₫</span>
+                        <h4>${escapeHtml(item.name)}</h4>
+                        <span class="item-price">${Number(item.price).toLocaleString('vi-VN')}₫</span>
                         <div class="qty-controls">
-                            <button onclick="changeQty(${index}, -1)">-</button><span>${item.qty}</span>
+                            <button onclick="changeQty(${index}, -1)">-</button>
+                            <span>${Number(item.qty)}</span>
                             <button onclick="changeQty(${index}, 1)">+</button>
                         </div>
                     </div>
-                    <button class="remove-btn" onclick="removeItem(${index})">🗑</button>
+                    <button class="remove-btn" onclick="removeItem(${index})" title="Xóa khỏi giỏ">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <polyline points="3 6 5 6 21 6"></polyline>
+                            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                        </svg>
+                    </button>
                 </div>`;
             });
             items.innerHTML = html;
             total.innerText = sum.toLocaleString('vi-VN') + '₫';
         }
+
 
         document.addEventListener('DOMContentLoaded', () => {
             saveAndRenderCart();

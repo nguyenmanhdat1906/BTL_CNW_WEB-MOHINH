@@ -33,7 +33,7 @@ $current_spec = isset($specs[$grade]) ? $specs[$grade] : $specs['MG'];
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?php echo htmlspecialchars($product['name']); ?> - GUNPLA HUB</title>
-    <link href="https://googleapis.com" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="css/trangchu.css">
     <link rel="stylesheet" href="css/chitietsanpham.css?v=9">
 </head>
@@ -156,6 +156,16 @@ $current_spec = isset($specs[$grade]) ? $specs[$grade] : $specs['MG'];
             saveAndRenderCart();
         }
 
+        function escapeHtml(str) {
+            return String(str).replace(/[&<>"']/g, ch => ({
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#39;'
+            })[ch]);
+        }
+
         function saveAndRenderCart() {
             localStorage.setItem('gunpla_cart', JSON.stringify(cart));
             const cartCountEl = document.getElementById('cart-count');
@@ -179,16 +189,17 @@ $current_spec = isset($specs[$grade]) ? $specs[$grade] : $specs['MG'];
                 totalPrice += item.price * item.qty;
                 html += `
                     <div class="cart-item">
-                        <img src="${item.image}" alt="${item.name}">
+                        <img src="${escapeHtml(item.image)}" alt="${escapeHtml(item.name)}">
                         <div class="item-details">
-                            <h4>${item.name}</h4>
-                            <span class="item-price">${item.price.toLocaleString('vi-VN')}₫</span>
+                            <h4>${escapeHtml(item.name)}</h4>
+                            <span class="item-price">${Number(item.price).toLocaleString('vi-VN')}₫</span>
                             <div class="qty-controls">
                                 <button onclick="changeQty(${index}, -1)">-</button>
-                                <span>${item.qty}</span>
+                                <span>${Number(item.qty)}</span>
                                 <button onclick="changeQty(${index}, 1)">+</button>
                             </div>
                         </div>
+
                         <button class="remove-btn" onclick="removeItem(${index})" title="Xóa khỏi giỏ">
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                                 <polyline points="3 6 5 6 21 6"></polyline>
