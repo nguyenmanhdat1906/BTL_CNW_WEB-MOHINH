@@ -156,6 +156,16 @@ $current_spec = isset($specs[$grade]) ? $specs[$grade] : $specs['MG'];
             saveAndRenderCart();
         }
 
+        function escapeHtml(str) {
+            return String(str).replace(/[&<>"']/g, ch => ({
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#39;'
+            })[ch]);
+        }
+
         function saveAndRenderCart() {
             localStorage.setItem('gunpla_cart', JSON.stringify(cart));
             const cartCountEl = document.getElementById('cart-count');
@@ -179,16 +189,17 @@ $current_spec = isset($specs[$grade]) ? $specs[$grade] : $specs['MG'];
                 totalPrice += item.price * item.qty;
                 html += `
                     <div class="cart-item">
-                        <img src="${item.image}" alt="${item.name}">
+                        <img src="${escapeHtml(item.image)}" alt="${escapeHtml(item.name)}">
                         <div class="item-details">
-                            <h4>${item.name}</h4>
-                            <span class="item-price">${item.price.toLocaleString('vi-VN')}₫</span>
+                            <h4>${escapeHtml(item.name)}</h4>
+                            <span class="item-price">${Number(item.price).toLocaleString('vi-VN')}₫</span>
                             <div class="qty-controls">
                                 <button onclick="changeQty(${index}, -1)">-</button>
-                                <span>${item.qty}</span>
+                                <span>${Number(item.qty)}</span>
                                 <button onclick="changeQty(${index}, 1)">+</button>
                             </div>
                         </div>
+
                         <button class="remove-btn" onclick="removeItem(${index})" title="Xóa khỏi giỏ">
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                                 <polyline points="3 6 5 6 21 6"></polyline>

@@ -43,44 +43,69 @@ if (isset($_POST['btn_save_product'])) {
         exit('Yêu cầu không hợp lệ. Vui lòng tải lại trang.');
     }
 
+    // Kiểm tra dữ liệu sản phẩm và xác thực ảnh tải lên (đuôi file + MIME thật)
     $prod_id = (int)$_POST['prod_id'];
-    $name = trim($_POST['name']);
-    $grade = $_POST['grade'];
-    $series = trim($_POST['series']);
-    $price = (int)$_POST['price'];
-    $image_path = $_POST['old_image'];
+    $name = trim($_POST['name'] ?? '');
+    $grade = trim($_POST['grade'] ?? '');
+    $series = trim($_POST['series'] ?? '');
+    $price = (int)($_POST['price'] ?? 0);
+    $image_path = (string)($_POST['old_image'] ?? '');
+    $upload_error = '';
 
-    $target_dir = "images/";
-    if (!is_dir($target_dir)) mkdir($target_dir, 0777, true);
+    if ($name === '' || $series === '' || $price <= 0) {
+        $alert = "Lỗi: Tên mô hình, dòng phim không được trống và giá bán phải lớn hơn 0!";
+    } else {
+        $target_dir = "images/";
+        if (!is_dir($target_dir)) {
+            mkdir($target_dir, 0777, true);
+        }
 
-    if (!empty($_FILES['image']['name']) && $_FILES['image']['error'] === UPLOAD_ERR_OK) {
-        $file_name = time() . "_" . basename($_FILES['image']['name']);
-        $target_file = $target_dir . $file_name;
-        if (move_uploaded_file($_FILES['image']['tmp_name'], $target_file)) {
-            $image_path = $target_file;
+        if (!empty($_FILES['image']['name']) && $_FILES['image']['error'] === UPLOAD_ERR_OK) {
+            $ext = strtolower(pathinfo($_FILES['image']['name'], PATHINFO_EXTENSION));
+            $allowed_ext = ['jpg', 'jpeg', 'png', 'webp', 'gif'];
+            $allowed_mime = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+
+            $finfo = new finfo(FILEINFO_MIME_TYPE);
+            $mime = $finfo->file($_FILES['image']['tmp_name']);
+
+            if (!in_array($ext, $allowed_ext, true) || !in_array($mime, $allowed_mime, true)) {
+                $upload_error = "Lỗi: Chỉ chấp nhận ảnh JPG, JPEG, PNG, WEBP hoặc GIF!";
+            } else {
+                $file_name = time() . "_" . bin2hex(random_bytes(4)) . "." . $ext;
+                $target_file = $target_dir . $file_name;
+                if (move_uploaded_file($_FILES['image']['tmp_name'], $target_file)) {
+                    $image_path = $target_file;
+                } else {
+                    $upload_error = "Lỗi: Không thể lưu tệp ảnh tải lên!";
+                }
+            }
+        }
+        // UPDATE (Sửa sản phẩm)
+        if ($upload_error !== '') {
+            $alert = $upload_error;
+        } elseif ($prod_id > 0) {
+            $stmt = $conn->prepare("UPDATE products SET name=?, grade=?, series=?, price=?, image=? WHERE id=?");
+            $stmt->bind_param("sssisi", $name, $grade, $series, $price, $image_path, $prod_id);
+            $stmt->execute();
+            $stmt->close();
+            header("Location: admin.php?msg=" . urlencode("Đã cập nhật mô hình '$name' thành công!"));
+            exit();
+        } else {
+        // CREATE (Thêm mới sản phẩm)
+            if (empty($image_path)) {
+                $image_path = "images/wallpaperflare.com_wallpaper.jpg";
+            }
+            $stmt = $conn->prepare("INSERT INTO products (name, grade, series, price, image) VALUES (?, ?, ?, ?, ?)");
+            $stmt->bind_param("sssis", $name, $grade, $series, $price, $image_path);
+            $stmt->execute();
+            $stmt->close();
+            header("Location: admin.php?msg=" . urlencode("Đã thêm mô hình '$name' vào kho!"));
+            exit();
         }
     }
 
-    if ($prod_id > 0) {
-        // UPDATE (Sửa sản phẩm)
-        $stmt = $conn->prepare("UPDATE products SET name=?, grade=?, series=?, price=?, image=? WHERE id=?");
-        $stmt->bind_param("sssisi", $name, $grade, $series, $price, $image_path, $prod_id);
-        $stmt->execute();
-        $stmt->close();
-        header("Location: admin.php?msg=" . urlencode("Đã cập nhật mô hình '$name' thành công!"));
-        exit();
-    } else {
-        // CREATE (Thêm mới sản phẩm)
-        if (empty($image_path)) $image_path = "images/wallpaperflare.com_wallpaper.jpg";
-        $stmt = $conn->prepare("INSERT INTO products (name, grade, series, price, image) VALUES (?, ?, ?, ?, ?)");
-        $stmt->bind_param("sssis", $name, $grade, $series, $price, $image_path);
-        $stmt->execute();
-        $stmt->close();
-        header("Location: admin.php?msg=" . urlencode("Đã thêm mô hình '$name' vào kho!"));
-        exit();
-    }
 }
-
+ 
 // DELETE (Xóa sản phẩm)
 if (isset($_GET['delete_id'])) {
     requirePermission('product.manage');
@@ -753,6 +778,13 @@ if (isset($_POST['btn_update_status'])) {
             document.getElementById('cart-drawer').classList.toggle('open');
             document.getElementById('cart-overlay').classList.toggle('show');
         }
+
+        const adminCart = JSON.parse(localStorage.getItem('gunpla_cart')) || [];
+        const cartCountEl = document.getElementById('cart-count');
+        if (cartCountEl) {
+            cartCountEl.innerText = adminCart.reduce((sum, item) => sum + (Number(item.qty) || 0), 0);
+        }
     </script>
+
 </body>
 </html>
