@@ -48,6 +48,11 @@ if ($check_cancelled_at->num_rows == 0) {
     }
 }
 
+$check_order_user = $conn->query("SHOW COLUMNS FROM orders LIKE 'user_id'");
+if ($check_order_user && $check_order_user->num_rows == 0) {
+    $conn->query("ALTER TABLE orders ADD user_id INT NULL AFTER id");
+}
+
 // 3. Tạo bảng chi tiết từng món trong đơn hàng (order_items)
 $conn->query("CREATE TABLE IF NOT EXISTS order_items (
     id INT AUTO_INCREMENT PRIMARY KEY,

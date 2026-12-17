@@ -1,7 +1,7 @@
 <?php
 require_once 'includes/permission.php';
 
-if (!isset($_SESSION['username'])) {
+if (!isset($_SESSION['user_id'], $_SESSION['username'])) {
     header("Location: login.php");
     exit();
 }
@@ -18,7 +18,7 @@ $username = $_SESSION['username'];
     <title>Lịch sử đơn hàng - GUNPLA HUB</title>
     <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="css/trangchu.css?v=3">
-    <link rel="stylesheet" href="css/donhang.css?v=2">
+    <link rel="stylesheet" href="css/donhang.css?v=3">
 </head>
 <body>
     <?php include 'components/header.html'; ?>
@@ -35,8 +35,9 @@ $username = $_SESSION['username'];
             </div>
 
             <?php
-            $stmt = $conn->prepare("SELECT * FROM orders WHERE customer_name = ? ORDER BY id DESC");
-            $stmt->bind_param("s", $username);
+            $user_id = (int)$_SESSION['user_id'];
+            $stmt = $conn->prepare("SELECT * FROM orders WHERE user_id = ? ORDER BY id DESC");
+            $stmt->bind_param("i", $user_id);
             $stmt->execute();
             $orders = $stmt->get_result();
 
@@ -125,6 +126,16 @@ $username = $_SESSION['username'];
                                 <small>Tổng thanh toán</small>
                                 <strong><?php echo number_format($o['total_price'], 0, ',', '.'); ?>₫</strong>
                             </div>
+                            <?php
+                                $canCancel = in_array($statusKey, ['pending', 'chờ xử lý', 'cho xu ly', 'chờ xác nhận', 'cho xac nhan'], true);
+                                if ($canCancel):
+                                ?>
+                                    <form method="POST" action="actions/huy_donhang.php" onsubmit="return confirm('Pilot chắc chắn muốn hủy đơn #<?php echo $oid; ?>?');" style="margin-top: 10px;">
+                                        <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars(getCsrfToken(), ENT_QUOTES, 'UTF-8'); ?>">
+                                        <input type="hidden" name="order_id" value="<?php echo $oid; ?>">
+                                        <button type="submit" class="cancel-order-btn">Hủy đơn</button>
+                                    </form>
+                            <?php endif; ?>
                         </footer>
                     </article>
                 <?php
@@ -178,20 +189,25 @@ $username = $_SESSION['username'];
                 return;
             }
 
-            const totalPrice = cart.reduce((sum, item) => sum + item.price * item.qty, 0);
-
             try {
                 const response = await fetch('actions/luu_donhang.php', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-Token': '<?php echo htmlspecialchars(getCsrfToken(), ENT_QUOTES, "UTF-8"); ?>'
+                    },
                     body: JSON.stringify({
                         customer_name: cusName,
                         phone: cusPhone,
                         address: cusAddress,
-                        total_price: totalPrice,
-                        items: cart
+                        items: cart.map(item => ({
+                            id: item.id || null,
+                            name: item.name,
+                            qty: item.qty
+                        }))
                     })
                 });
+
                 const result = await response.json();
                 if (result.status === 'success') {
                     alert(result.message);
